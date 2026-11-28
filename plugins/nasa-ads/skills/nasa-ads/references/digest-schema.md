@@ -39,10 +39,10 @@ Write digest prose in the user's working language (default `zh-CN`), keeping quo
 | `facets` | Groups of findings on one scientific question: `key` (a lowercase slug), `label`, `summary`, `findings`, and optional `aliases`, `keywords`, `methods` |
 | `global_limitations` | Limitations the authors state for the whole paper |
 | `assessment` | The reader's evaluation, in self-contained sentences |
-| `data_products` | Released tables, catalogs, data, and code: `name`, `type` (`data`, `code`, `catalog`, `table`, `software`, or `other`), `url`, `availability`, `locator` |
+| `data_products` | Released tables, catalogs, data, and code: `name`, `type` (`data`, `code`, `catalog`, `table`, `software`, or `other`), `url`, `availability`, and `locator` (a short location string such as `"Table 1"`) |
 | `reading` | The coverage of this reading, described under [Reading coverage](#reading-coverage) |
 
-A `locator` names at least one of `section`, `page`, `figure`, `table`, `equation`, `appendix`, and `paragraph`, using the article's own labels. Values and facets may name datasets and methods directly without duplicating them in top-level `datasets` or `methods`.
+For `datasets`, `methods`, and `findings`, a `locator` is an object naming at least one of `section`, `page`, `figure`, `table`, `equation`, `appendix`, and `paragraph`, using the article's own labels. Values and facets may name datasets and methods directly without duplicating them in top-level `datasets` or `methods`.
 
 ## Findings
 

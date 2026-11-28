@@ -28,7 +28,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-VERSION               = "3.5.0"
+VERSION               = "3.5.1"
 API_BASE_URL          = "https://api.scixplorer.org/v1"
 TOKEN_URL             = "https://scixplorer.org/user/settings/token"
 TOKEN_ENV             = "ADS_API_TOKEN"

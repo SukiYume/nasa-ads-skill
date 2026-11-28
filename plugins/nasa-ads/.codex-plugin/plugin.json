@@ -1,6 +1,6 @@
 {
   "name": "nasa-ads",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "description": "Search SciX (formerly NASA ADS) and silently build a classified literature library: search results are stored as they are returned, and what is read of a paper is saved as a digest with one-line and paragraph summaries, a summary of each section read, and citable findings with key values, locators, and verbatim anchors. Later work starts from the stored record without downloading or rereading the paper, browses with adslib, and exports citations.",
   "author": {
     "name": "Echo",

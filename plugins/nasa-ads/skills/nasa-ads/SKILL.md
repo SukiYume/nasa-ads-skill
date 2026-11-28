@@ -57,7 +57,7 @@ Load only the references that the selected route and its steps name.
 A statement about what a paper did, measured, assumed, or concluded rests on its text. Ask the library first; it answers offline:
 
 ```bash
-literature_db.py lookup "<identifier>" --topic "<what the task needs from the paper>"
+literature_db.py lookup "<identifier>" [--topic "<what the task needs from the paper>"]
 ```
 
 | `reuse_status` | Meaning | Action |
@@ -69,7 +69,7 @@ literature_db.py lookup "<identifier>" --topic "<what the task needs from the pa
 
 For a partly read paper, `lookup` lists the `unread_sections`. A search hit that `literature.already_read` does not name has no digest, so it goes straight to the fetch.
 
-Give `--topic` as one or two of the article's own English terms, such as `velocity ellipsoid`; digests keep quotes, value names, and keywords in the article's wording. A figure or table number is not matched, so name its subject.
+Omit `--topic` for a whole-paper reading. Otherwise give `--topic` as one or two of the article's own English terms, such as `velocity ellipsoid`; digests keep quotes, value names, and keywords in the article's wording. A figure or table number is not matched, so name its subject.
 
 Reading a paper that has no digest:
 
@@ -82,11 +82,11 @@ Reading a paper that has no digest:
 ## Literature Research
 
 1. **Scope.** Define the question, manuscript section, time range, and evidence criteria.
-2. **Local evidence first.** Run `literature_db.py search "<concept>"` for papers, `findings` for stored results and inferences, and `parameters "<quantity>"` for stored values: [stored-evidence.md](references/stored-evidence.md).
+2. **Local evidence first.** Run `literature_db.py search "<concept>"` first; when it finds papers with a digest, run `findings` for stored results and inferences and `parameters "<quantity>"` for stored values: [stored-evidence.md](references/stored-evidence.md).
 3. **Discover.** Search SciX with `ads_api.py search` as in [ads-cli.md](references/ads-cli.md#search), using query families, fields, sorting, and [subject or holdings filters](references/ads-cli.md#subject-and-holdings-filters) suited to the question. Broad reviews cover foundational work, counterevidence, and recent developments. Returned records are stored automatically, and `literature.already_read` names the hits that already have a digest. Screen titles, abstracts, and document types in the output.
 4. **Select.** Choose the papers whose content the synthesis will rest on. Keep their identifiers in a list file for large or resumable tasks.
 5. **Read.** Take each selected paper through [Using a Paper's Content](#using-a-papers-content). Read in full the papers the synthesis is built on, and the stating sections of a paper cited for one result.
-6. **Synthesize.** Compare direct evidence, counterevidence, selection effects, and method dependence. Build comparisons from `findings` and `parameters` rows, cite each specific result at its locator and version as in [citing specific results](references/research-writing.md#cite-specific-results), and cache official BibTeX with `citations --fetch` when needed. State the selection boundary, access gaps, and remaining scientific uncertainty.
+6. **Synthesize.** Compare direct evidence, counterevidence, selection effects, and method dependence. Build comparisons from `findings` and `parameters` rows, cite each specific result at its locator and version as in [citing specific results](references/research-writing.md#cite-specific-results), and cache official BibTeX with [`citations --fetch`](references/literature-memory.md#citation-export) when needed. State the selection boundary, access gaps, and remaining scientific uncertainty.
 7. **Close.** Run `literature_db.py check --recent <hours>` once, with a window covering the task. It exits 1 while it lists fetched articles that lack a digest (`needs_reading`) or read papers without a topic (`needs_classification`); finish them, or state why one stays open. A task that read one paper is closed by its `ingest` report.
 
 ## Core Invariants

@@ -25,7 +25,7 @@ sys.modules.setdefault("literature_db", sys.modules[__name__])
 import ads_api, fulltext, library_catalog
 
 # Release and schema versions
-VERSION                 = "3.5.0"
+VERSION                 = "3.5.1"
 DATABASE_SCHEMA_VERSION = 5  # PRAGMA user_version of a current database
 DIGEST_SCHEMA_VERSION   = 5  # schema_version of a current digest
 
@@ -674,9 +674,9 @@ def digest_template():
         "language"           : "zh-CN",
         "overview"           : {"tldr": "", "summary": "", "questions": [""], "study_types": ["observational"]},
         "keywords"           : [],
-        "entities"           : [{"name": "", "type": "source", "aliases": []}],
-        "datasets"           : [{"name": "", "type": "observation", "description": "", "locator": {"section": ""}}],
-        "methods"            : [{"name": "", "description": "", "assumptions": [], "locator": {"section": ""}}],
+        "entities"           : [],
+        "datasets"           : [],
+        "methods"            : [],
         "facets"             : [{"key": "topic-slug", "label": "", "summary": "", "findings": [{"statement": "", "kind": "measurement", "confidence": "high", "locator": {"section": ""}, "quote": "", "values": [{"name": "", "value": "", "uncertainty": "", "unit": "", "status": "measured"}], "cited_from": "", "compared_with": []}]}],
         "global_limitations" : [],
         "assessment"         : [],

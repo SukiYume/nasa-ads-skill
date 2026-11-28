@@ -26,7 +26,7 @@ State the scientific question, population or physical regime, time range, requir
 
 The library stores every search with its query, filters, and counts, and `runs` lists them; state them with the screening rules in the answer. Track selections and exclusions so the synthesis scope and any unfinished reading stay traceable.
 
-Writing roles go to the papers a section ends up using, through `annotate "<identifier>" --role <role>` after they are read. Leave `--collection` and `--role` off a search, where they would mark every hit.
+Writing roles go to the papers a section ends up using, directly via `ingest --role <role>` when already known or later via `annotate "<identifier>" --role <role>`. Leave `--collection` and `--role` off a search, where they would mark every hit.
 
 ## Review
 
@@ -57,4 +57,4 @@ For drafting, give the writer, or a manuscript-writing skill, one record per pla
 | Citation key | `citekey` of the paper, or of the original source for rows with `cited_from` |
 | Scope and caveats | Sample, model, condition, and limitations that bound the claim |
 
-Export the matching bibliography with `citations --collection "<manuscript collection>" --output <file.bib>` or by identifiers; fetch official entries with `--fetch` before submission. Keep project-specific relevance in notes and the manuscript collection; reusable scientific evidence stays in each paper's digest. Apply the shared [completion and handoff](../SKILL.md#completion-and-handoff) criteria.
+Export the matching bibliography with [`citations`](literature-memory.md#citation-export) (`citations --collection "<manuscript collection>" --output <file.bib>` or by identifiers); fetch official entries with `--fetch` before submission. Keep project-specific relevance in notes and the manuscript collection; reusable scientific evidence stays in each paper's digest. Apply the shared [completion and handoff](../SKILL.md#completion-and-handoff) criteria.
