@@ -24,7 +24,7 @@ from xml.etree import ElementTree
 import ads_api
 
 # Release and external requests
-VERSION            = "3.3.0"
+VERSION            = "3.4.0"
 DEFAULT_MAX_BYTES  = 100 * 1024 * 1024  # largest download per candidate, in bytes
 METADATA_MAX_BYTES = 5 * 1024 * 1024    # largest arXiv or Unpaywall metadata response, in bytes
 DEFAULT_TIMEOUT    = 45.0               # seconds per request
@@ -1583,7 +1583,10 @@ def import_local(file_path, identifier, *, version, source_url, cache_root, time
         parsed = urlsplit(source_url.strip())
         if parsed.scheme.lower() != "https" or not parsed.hostname: raise FullTextError("--source-url must be an HTTPS address.")
         if parsed.username or parsed.password: raise FullTextError("--source-url must not contain credentials.")
-        url = urlunsplit(parsed)
+        url              = urlunsplit(parsed)
+        identifier_arxiv = arxiv_id_from_value(identifier) or ""
+        source_arxiv     = arxiv_id_from_value(url) or ""
+        if ARXIV_VERSION_RE.search(identifier_arxiv) and ARXIV_VERSION_RE.search(source_arxiv) and identifier_arxiv.casefold() != source_arxiv.casefold(): raise FullTextError(f"--identifier names arXiv {identifier_arxiv} and --source-url names arXiv {source_arxiv}. Give the version the file holds.")
 
     # 2. Prepare it under the record's metadata and store the manifest
     discovered = discover(identifier, source="auto", use_unpaywall=False, timeout=timeout, max_bytes=max_bytes, environ=environ, find_candidates=False)
@@ -1699,14 +1702,15 @@ def prepared_text(source):
     return text_path, text_path.read_text(encoding="utf-8", errors="replace"), manifest
 
 
-# Explicit arXiv versions, such as 2304.14665v2, that the selected article names, casefolded
+# Explicit arXiv versions, such as 2304.14665v2, that the selected article names, casefolded: in its final or candidate URL,
+# and for a preprint in the identifier it was fetched or imported as, since a fetch of a versioned arXiv ID selects that version
 def arxiv_version_labels(manifest):
 
     selected = manifest.get("selected")
     if not isinstance(selected, dict): return []
-    candidate = selected.get("candidate")
+    candidate = selected.get("candidate") if isinstance(selected.get("candidate"), dict) else {}
     labels    = []
-    for value in (selected.get("final_url"), candidate.get("url") if isinstance(candidate, dict) else None):
+    for value in (selected.get("final_url"), candidate.get("url"), manifest.get("input") if candidate.get("version") == "preprint" else None):
         arxiv_id = arxiv_id_from_value(str(value or ""))
         if arxiv_id and ARXIV_VERSION_RE.search(arxiv_id): labels.append(arxiv_id.casefold())
 

@@ -326,7 +326,7 @@ def completion_report(connection, *, run_id=None, recent_hours=None):
 #   roles            : writing roles every captured paper receives
 #   refresh_metadata : whether the record's metadata replaces a stored paper's
 #   return           : run id, number of distinct papers, identifiers of those already read, and what the run still owes
-def capture_search(connection, payload, *, query, parameters, collections=(), roles=(), refresh_metadata=True):
+def store_search_run(connection, payload, *, query, parameters, collections=(), roles=(), refresh_metadata=True):
 
     # Check the response and every record before the first write; each record becomes a manifest with its first title, and
     # with the arXiv IDs and alternate bibcodes that its identifier list adds
@@ -345,21 +345,19 @@ def capture_search(connection, payload, *, query, parameters, collections=(), ro
     now      = fulltext.utc_now()
     captured = []
 
-    # Store the run, and for each record its paper, brief, and hit, in one transaction
-    with connection:
-        connection.execute("BEGIN IMMEDIATE")
-        run_id = connection.execute("INSERT INTO search_runs(query, parameters_json, num_found, returned_count, created_at) VALUES (?, ?, ?, ?, ?)", (query, literature_db.json_text(parameters), count, len(prepared), now)).lastrowid
-        for position, (manifest, aliases) in enumerate(prepared):
-            paper_id    = literature_db.upsert_paper(connection, manifest, aliases, refresh_metadata=refresh_metadata)
-            snapshot    = {key: manifest.get(key) for key in SNAPSHOT_FIELDS}
-            source_hash = literature_db.stable_digest(snapshot)
-            level       = "abstract" if str(snapshot.get("abstract") or "").strip() else "metadata"
-            connection.execute("INSERT INTO briefs(paper_id, source_hash, source_json, evidence_level, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(paper_id, source_hash) DO UPDATE SET updated_at = excluded.updated_at", (paper_id, source_hash, literature_db.json_text(snapshot), level, now, now))
-            brief_id = connection.execute("SELECT id FROM briefs WHERE paper_id = ? AND source_hash = ?", (paper_id, source_hash)).fetchone()[0]
-            connection.execute("INSERT OR IGNORE INTO search_hits VALUES (?, ?, ?, ?)", (run_id, paper_id, brief_id, position))
-            annotate_paper(connection, paper_id, collections=collections, roles=roles)
-            captured.append({"paper_id": paper_id, "identifier": manifest.get("bibcode") or aliases[0][1]})
-            literature_db.reindex_paper_documents(connection, paper_id)
+    # Store the run and its records within the caller's transaction
+    run_id = connection.execute("INSERT INTO search_runs(query, parameters_json, num_found, returned_count, created_at) VALUES (?, ?, ?, ?, ?)", (query, literature_db.json_text(parameters), count, len(prepared), now)).lastrowid
+    for position, (manifest, aliases) in enumerate(prepared):
+        paper_id    = literature_db.upsert_paper(connection, manifest, aliases, refresh_metadata=refresh_metadata)
+        snapshot    = {key: manifest.get(key) for key in SNAPSHOT_FIELDS}
+        source_hash = literature_db.stable_digest(snapshot)
+        level       = "abstract" if str(snapshot.get("abstract") or "").strip() else "metadata"
+        connection.execute("INSERT INTO briefs(paper_id, source_hash, source_json, evidence_level, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(paper_id, source_hash) DO UPDATE SET updated_at = excluded.updated_at", (paper_id, source_hash, literature_db.json_text(snapshot), level, now, now))
+        brief_id = connection.execute("SELECT id FROM briefs WHERE paper_id = ? AND source_hash = ?", (paper_id, source_hash)).fetchone()[0]
+        connection.execute("INSERT OR IGNORE INTO search_hits VALUES (?, ?, ?, ?)", (run_id, paper_id, brief_id, position))
+        annotate_paper(connection, paper_id, collections=collections, roles=roles)
+        captured.append({"paper_id": paper_id, "identifier": manifest.get("bibcode") or aliases[0][1]})
+        literature_db.reindex_paper_documents(connection, paper_id)
 
     # Report the papers already read and the digests and topics the run owes
     unique       = list({item["paper_id"]: item for item in captured}.values())
@@ -369,6 +367,14 @@ def capture_search(connection, payload, *, query, parameters, collections=(), ro
     owed        += [f"Assign a topic to {paper['identifier']}: annotate --collection <topic path>." for paper in report["needs_classification"]]
 
     return {"status": "captured", "run_id": run_id, "captured": len(unique), "already_read": already_read, "owed": owed}
+
+
+# Capture one search response as an atomic run; options are the arguments of store_search_run.
+def capture_search(connection, payload, **options):
+
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        return store_search_run(connection, payload, **options)
 
 
 # Capture what a search, fetch, or import retrieved in the library that --library-dir names, else the default library
@@ -688,7 +694,7 @@ def add_parser_commands(subparsers):
 
     capture = subparsers.add_parser("capture", help="store the records of a saved SciX response or full-text manifest")
     capture.add_argument("--results", required=True)
-    capture.add_argument("--query", default="imported search results")
+    capture.add_argument("--query")
     capture.add_argument("--collection", action="append", default=[])
     capture.add_argument("--role", choices=ads_api.WRITING_ROLES, action="append", default=[])
     check       = subparsers.add_parser("check", help="list the digests and topics that fetched articles still owe")
@@ -723,14 +729,29 @@ def add_parser_commands(subparsers):
 def execute_command(args, connection, library_dir, environ, stdin):
 
     if args.command == "capture":
-        payload          = literature_db.load_json(args.results, stdin)
-        refresh_metadata = True
-        # A full-text manifest, or a results wrapper of several, is captured as a response without refreshing stored metadata
-        if isinstance(payload, dict) and "response" not in payload:
-            refresh_metadata = False
-            records          = payload.get("results", [payload])
-            if isinstance(records, list): payload = {"response": {"numFound": len(records), "docs": records}}
-        return capture_search(connection, payload, query=args.query, parameters={"source": "import"}, collections=args.collection, roles=args.role, refresh_metadata=refresh_metadata)
+        payload = literature_db.load_json(args.results, stdin)
+        query   = args.query or "imported search results"
+        if not isinstance(payload, dict) or "response" in payload: return capture_search(connection, payload, query=query, parameters={"source": "import"}, collections=args.collection, roles=args.role)
+        # The saved output of a fetch or import, or one of its manifests, is stored as the fetch stores it: one run per article,
+        # with the article version it prepared, and nothing for an article it could not prepare (status error). A printed
+        # result is a summary, so it is stored from the manifest its manifest_path names, which must still describe the copy
+        # the result names; a manifest is stored as it is. Load the files before taking the write lock
+        manifests = []
+        for record in payload["results"] if isinstance(payload.get("results"), list) else [payload]:
+            manifest = literature_db.require_mapping(record, "full-text result")
+            if manifest.get("status") == "error": continue
+            if "selected" not in manifest and manifest.get("manifest_path"):
+                path, saved = Path(str(manifest["manifest_path"])), manifest.get("artifact_path")
+                if not path.is_file(): raise literature_db.LiteratureError(f"The manifest {path} of a saved result no longer exists; fetch the article again.", 2)
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                current  = (manifest.get("selected") or {}).get("artifact_path")
+                if current != saved: raise literature_db.LiteratureError(f"The manifest at {path} now describes another copy than the saved result, {current} in place of {saved}; fetch the article again.", 2)
+            manifests.append(manifest)
+        # A run records --query when it is given, else the identifier its article was fetched for
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            reports = [store_search_run(connection, {"response": {"numFound": 1, "docs": [manifest]}}, query=args.query or str(manifest.get("input") or query), parameters={"source": "import", **fulltext.prepared_article(manifest)}, collections=args.collection, roles=args.role, refresh_metadata=False) for manifest in manifests]
+        return reports[0] if len(reports) == 1 else {"status": "captured", "runs": reports}
     if args.command == "check": return completion_report(connection, run_id=args.run_id, recent_hours=args.recent)
     if args.command == "organize": return organize_batch(connection, literature_db.load_json(args.annotations, stdin))
     if args.command == "import-citations": return import_ads_citations(connection, Path(args.bibtex).read_text(encoding="utf-8-sig"))

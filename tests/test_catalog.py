@@ -282,6 +282,14 @@ class CatalogTests(LibraryTestCase):
                 self.assertEqual(tuple(self.connection.iterdump()), before)
         self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM digests").fetchone()[0], 2)
 
+        # A first, valid run and a second identity conflict form one batch, on the first attempt and on retry.
+        args    = lib.build_parser().parse_args(["capture", "--results", "-"])
+        payload = {"results": [{"title": "Other paper", "doi": ["10.1000/independent"]}, paper_metadata()]}
+        for _attempt in range(2):
+            with self.assertRaises(lib.LiteratureError):
+                catalog.execute_command(args, self.connection, self.library, {}, io.StringIO(json.dumps(payload)))
+            self.assertEqual(tuple(self.connection.iterdump()), before)
+
     def test_duplicate_versions_preserve_artifacts_and_arxiv_labels(self):
 
         first, second = self.separate_duplicate_readings()
@@ -324,6 +332,35 @@ class CatalogTests(LibraryTestCase):
             self.assertEqual(paper["abstract"], updated["abstract"])
         with self.assertRaises(lib.LiteratureError):
             catalog.execute_command(args, self.connection, self.library, {}, io.StringIO(json.dumps([updated])))
+
+        # The saved output of a fetch is stored from the manifest its result names, under the --query given, and the article
+        # stays owed until it is read; the result of an article the fetch could not prepare is passed over
+        manifest = self.prepared("recovered", version="published")
+        saved    = fulltext.result_summary(manifest)
+        failed   = {"input": "10.1000/unreachable", "status": "error", "error": "No source returned the article."}
+        Path(manifest["manifest_path"]).write_text(json.dumps(manifest), encoding="utf-8")
+        queried  = lib.build_parser().parse_args(["capture", "--results", "-", "--query", "FRB 20220912A polarization"])
+        report   = catalog.execute_command(queried, self.connection, self.library, {}, io.StringIO(json.dumps({"results": [saved, failed]})))
+        self.assertEqual(self.owed_readings(run_id=report["run_id"]), [("published", manifest["manifest_path"])])
+        runs = catalog.execute_command(lib.build_parser().parse_args(["runs"]), self.connection, self.library, {}, io.StringIO())["results"]
+        self.assertEqual((runs[0]["id"], runs[0]["query"]), (report["run_id"], "FRB 20220912A polarization"))
+
+        # A saved result is refused while its manifest is gone or a later fetch has rewritten it for another copy, and a batch
+        # holding such a result stores none of its results
+        before    = tuple(self.connection.iterdump())
+        lost      = fulltext.result_summary(self.prepared("lost", version="published"))  # its manifest was never written
+        refreshed = {**self.prepared("refreshed", version="published"), "manifest_path": manifest["manifest_path"]}
+        for results in ([lost], [saved, lost]):
+            with self.subTest(results=len(results)), self.assertRaises(lib.LiteratureError):
+                catalog.execute_command(args, self.connection, self.library, {}, io.StringIO(json.dumps({"results": results})))
+        Path(manifest["manifest_path"]).write_text(json.dumps(refreshed), encoding="utf-8")
+        with self.assertRaises(lib.LiteratureError):
+            catalog.execute_command(args, self.connection, self.library, {}, io.StringIO(json.dumps({"results": [saved]})))
+        self.assertEqual(tuple(self.connection.iterdump()), before)
+
+        # A manifest is stored as it is, whatever the file it names holds by then
+        report = catalog.execute_command(args, self.connection, self.library, {}, io.StringIO(json.dumps(manifest)))
+        self.assertEqual(self.owed_readings(run_id=report["run_id"]), [("published", manifest["manifest_path"])])
 
     def test_preprint_upgrades_to_doi_only_publication_before_journal_indexing(self):
 

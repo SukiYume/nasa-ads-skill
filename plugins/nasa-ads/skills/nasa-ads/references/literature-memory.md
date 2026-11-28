@@ -29,14 +29,14 @@ The default root is `%LOCALAPPDATA%/nasa-ads/literature` on Windows and `${XDG_D
 
 Records known only from a search owe nothing. Pass `--no-store` for a search whose results are not worth keeping, such as counts, facets, or a trial query.
 
-Store a saved SciX response or full-text manifest by hand, for example after a storage failure:
+Store a saved SciX response, or the saved output or manifest of a fetch or import, by hand, for example after a storage failure:
 
 ```bash
-capture --results "<response-or-manifest.json>" --query "<the query it answered>"
+capture --results "<response-or-fetch-output.json>" --query "<the query it answered>"
 runs
 ```
 
-`capture` accepts `--collection` and `--role` to organize every record it stores. `runs` lists the stored searches and fetches with their queries, counts, and times.
+A saved manifest is stored as it is, and each result of saved fetch or import output from the manifest its `manifest_path` names, with the same `owed` as the fetch reports; a result with `status` `error` is passed over, since the fetch stored nothing for it. All runs from one saved file commit together. A missing or replaced manifest requires a fresh fetch. A storage failure rolls back the batch, so retry the same file after resolving the reported cause. `--query` records the query the results answered; without it, a fetch or import result records the identifier it was fetched for. `capture` accepts `--collection` and `--role` to organize every record it stores. `runs` lists the stored searches and fetches with their queries, counts, and times.
 
 ## Closing Check
 

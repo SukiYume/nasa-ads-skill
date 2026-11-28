@@ -95,7 +95,7 @@ A long table becomes one finding with counts and ranges, and the table is listed
 | Status | Coverage |
 |---|---|
 | `full` | Every body section and appendix was read and has an entry in `reading.sections` |
-| `targeted` | The complete sections listed in `reading.sections` were read, of an article with prepared text; `ingest` records the remaining headings in `unread_sections` |
+| `targeted` | The complete sections listed in `reading.sections` were read; `ingest` records the other body sections of at least 30 words in `unread_sections`. For a scan, a `targeted` digest only adds to its stored `visual` digest |
 | `visual` | Every page of a scan was inspected and listed in `visual_page_ranges` |
 
 `reading.sections` holds one entry for each body section, subsection, and appendix read, in article order:
@@ -103,7 +103,7 @@ A long table becomes one finding with counts and ranges, and the table is listed
 - `heading`: the article heading as printed, with its number, so `passage --section` can find it. Use the headings of the fetch result's `sections`.
 - `gist`: the summary of that section, written so it can stand in for the section when a later question touches it. State what the section says in its own terms, keep the names and numbers it turns on, and let the length follow the section, from one sentence to a short paragraph.
 
-The title block, abstract, reference list, and acknowledgment, funding, and author statements need no entry. `reading.notes` records which version was read and how it was retrieved.
+The title block, abstract, reference list, footnotes, and acknowledgment, funding, availability, ethics, and author statements need no entry. `reading.notes` records which version was read and how it was retrieved.
 
 ## Ingest
 
@@ -116,12 +116,13 @@ python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path
 - a structural error, or prose outside Chinese;
 - a section in `reading.sections` without a summary;
 - for a `full` reading, a substantial article section without an entry;
+- for a `full` reading, a finding without a quote;
 - a quote that does not occur in the article text;
 - a summary that is short for the length of its section.
 
-Fix the named points and run the command again. For a quote that is not found, first replace it with a sentence of the prepared text that states the same result. The last two points are judged by rule, so once every other point is fixed, `--accept-warnings` stores the digest with the ones that are false positives, such as a quote whose only source is a caption that the text extraction dropped. `passage --finding` then locates that finding through its locator.
+Fix the named points and run the command again. An exact quote preserves comparison signs and complete numbers, including scientific notation at either end of the quote. The matcher tolerates extraction differences in spacing, word hyphenation, and ligatures. For a quote that is not found, first replace it with a sentence of the prepared text that states the same result. The points about quotes and summary length are judged by rule, so once every other point is fixed, `--accept-warnings` stores the digest with the ones that are false positives, such as a quote whose only source is a caption that the text extraction dropped. `passage --finding` then locates that finding through its locator.
 
-The report gives the stored `reading_status`, the `unread_sections` of a `targeted` digest, the durable `manifest_path`, and `classification_status`; assign a topic with `annotate` while it is `pending`. A scan is read whole: a `needs_visual_reading` manifest takes a `visual` digest whose page ranges cover every page. An `abstract_only` manifest cannot be ingested.
+The report gives the stored `reading_status`, the `unread_sections` of a `targeted` digest, the durable `manifest_path`, and `classification_status`; assign a topic with `annotate` while it is `pending`. `partial_quotes` lists the findings whose quote matched the text only in part; compare their numbers with the paragraph `passage --finding` returns. A scan is read whole: the first digest of a `needs_visual_reading` manifest is a `visual` one whose page ranges cover every page. An `abstract_only` manifest cannot be ingested.
 
 ## Extend a Stored Digest
 
@@ -135,6 +136,8 @@ When a later question needs a result the stored digest lacks:
 ```bash
 python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<targeted-digest.json>"
 ```
+
+A scan has no stored text, so steps 1 and 2 use its pages: take `version.artifact_path` from `lookup`, inspect the pages that hold the result as in [`needs_visual_reading`](fulltext.md#needs_visual_reading), and list them in `reading.visual_page_ranges` of the `targeted` digest, with a `reading.sections` entry for what those pages cover. The stored digest stays `visual`.
 
 A `targeted` digest merges into the stored one without an option: stored records stay, new findings and facets are appended, a finding with the same statement and locator is replaced, and a stored section gains its summary when it had none. While the stored digest is itself `targeted`, an `overview.tldr` or `overview.summary` in the new digest replaces the stored one, so refine the overview when the new sections change it; the overview of a `full` digest stays. The status stays `targeted` until a `full` digest is merged with `--merge`.
 

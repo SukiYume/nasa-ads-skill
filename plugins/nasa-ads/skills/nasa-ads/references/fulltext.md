@@ -38,7 +38,7 @@ python3 "<skill-dir>/scripts/fulltext.py" import "<paper.pdf>" \
   --source-url "https://doi.org/10.1093/mnras/stz1521"
 ```
 
-`--version` is `published`, `accepted`, `preprint`, or `scan`; confirm it from the file itself, such as journal typesetting or an arXiv stamp. `--source-url` optionally records an HTTPS address the file came from. The file passes the same checks as a download, and the result has the same fields as a fetch result with `source` `user`. Bibcodes and DOIs need `ADS_API_TOKEN` for metadata.
+`--version` is `published`, `accepted`, `preprint`, or `scan`; confirm it from the file itself, such as journal typesetting or an arXiv stamp. `--source-url` optionally records an HTTPS address the file came from; an arXiv address there must name the same version as a versioned arXiv `--identifier`. The file passes the same checks as a download, and the result has the same fields as a fetch result with `source` `user`. Bibcodes and DOIs need `ADS_API_TOKEN` for metadata.
 
 ## Fetch Results
 

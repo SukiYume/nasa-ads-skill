@@ -11,7 +11,7 @@ lookup "<identifier>" --topic "<scientific dimension the task needs>"
 lookup "<identifier-1>" "<identifier-2>"
 ```
 
-An identifier is a bibcode, DOI, arXiv ID, or the `citekey` of a findings row; an arXiv suffix such as `v2` selects that exact version. `--topic` is covered when its words occur in a facet's text, findings, quotes, or value names, models, and conditions, among the paper's entities, keywords, datasets, and methods, or in the heading and summary of one section.
+An identifier is a bibcode, DOI, arXiv ID, or the `citekey` of a findings row; an arXiv suffix such as `v2` selects that exact version. `--topic` is covered when its words occur in a facet's text, findings, quotes, or value names, models, and conditions, among the paper's entities, keywords, datasets, and methods, or in the heading and summary of one section. Each word matches from the start of a word, ignoring case, and a word in capitals, such as `RM`, only in capitals and not before another capital letter, so not in `RMS`.
 
 Digest prose is Chinese, while quotes, value names, symbols, and most keywords keep the article's English wording. Query with the article's English term first, for `--topic`, `search`, `findings`, and `parameters` alike, and try the Chinese term or a synonym such as the symbol (`RM` for `rotation measure`) before concluding that the library lacks something.
 
@@ -19,7 +19,7 @@ Digest prose is Chinese, while quotes, value names, symbols, and most keywords k
 |---|---|
 | `reuse_status` | `reusable`, `targeted_reading`, `needs_reading`, `not_found`, or `version_changed`; the actions are in [Using a Paper's Content](../SKILL.md#using-a-papers-content) |
 | `reading_status` | `full`, `visual`, or `targeted` for a paper with a digest |
-| `unread_sections` | For a `targeted` digest, the article sections no reading has covered |
+| `unread_sections` | For a `targeted` digest, the article sections of at least 30 words that no reading has covered; `passage --outline` lists every section |
 | `matched_topics`, `missing_topics` | Which requested topics the digest covers |
 | `overview` | The digest's `tldr`, `summary`, `questions`, and `study_types` |
 | `facet_labels` | Each facet's `key`, `label`, and number of findings |
@@ -78,7 +78,7 @@ list --collection "<topic path>" --role discussion
 | `--year-from`, `--year-to`, `--collection`, `--role`, `--tag` | Narrow by year or organization; a collection includes its descendants |
 | `--limit` | Rows returned (default 20 for `search`, 50 for `list`) |
 
-A query needs at least one term, and matching ignores case. Give whole words: a Latin term matches a whole word in a paper with a digest, and from the start of a word in `matched_facets`, in papers known only from a search, and in a query that holds CJK text. CJK text matches as substrings. `list` takes the same filters without a query and returns each paper's facets.
+A query needs at least one term. Give whole words: in a paper with a digest, a Latin term matches a whole word, ignoring case. In `matched_facets`, in papers known only from a search, and in a query that holds CJK text, a Latin term matches from the start of a word, ignoring case, and a term in capitals, such as `RM`, only in capitals and not before another capital letter, so not in `RMS`. CJK text matches as substrings. `list` takes the same filters without a query and returns each paper's facets.
 
 ## Findings and Parameters
 
@@ -94,14 +94,16 @@ parameters "<quantity>" --collection "<topic path>" --format csv --output "<tabl
 
 Both commands accept `--paper`, `--entity`, `--kind`, `--status`, `--collection`, `--role`, `--tag`, `--year-from`, `--year-to`, `--limit` (default 200), `--format json|csv`, and `--output`. Narrow a broad query with these filters; `truncated` reports a result set beyond `--limit`.
 
-In JSON output, `papers` lists each paper once under its `citekey` with `bibcode`, `title`, `year`, `version_kind`, and `reading_status`, and each row in `results` names its paper by `citekey`. The `citekey` is the key of the paper's BibTeX entry in [`citations`](literature-memory.md#citation-export) output: its bibcode, or `arxiv:<id>` or `doi:<doi>` for a paper without one.
+In JSON output, `papers` lists each paper once under its `citekey` with `bibcode`, `title`, `year`, `version_kind`, `reading_status`, and the `arxiv_versions` of a version read under an explicit arXiv version, and each row in `results` names its paper by `citekey`. `--paper` takes one version of a paper per query. The `citekey` is the key of the paper's BibTeX entry in [`citations`](literature-memory.md#citation-export) output: its bibcode, or `arxiv:<id>` or `doi:<doi>` for a paper without one.
 
 | Row | Fields |
 |---|---|
-| Both | `citekey`, `finding_id` (`<facet key>.<position>`), `statement`, `kind`, `confidence`, `locator`, `cited_from` |
+| Both | `citekey`, `finding_id` (`<facet key>.<position>`), `statement`, `kind`, `confidence`, `locator`, `quote_match`, `cited_from` |
 | Finding | `quote`, `compared_with`, `values`, `keywords` |
 | Value | `name`, `symbol`, `value`, `range`, `uncertainty`, `unit`, `qualifier`, `status`, `model`, `dataset`, `method`, `condition`; a value without its own `cited_from` takes the finding's |
 
-Latin query terms match at word starts; other scripts match as substrings. Rows whose own text matches every term (`"match":"finding"` or `"value"`) precede rows matched only through the enclosing finding or facet (`"context"`). `--entity` keeps papers whose digest names that object, alias, or dataset identifier; include the object in the query to select its specific findings. For `findings`, `--status` keeps findings that report a value with that status. `missing` and `without_digest` list requested papers that the library lacks or holds unread.
+Each row reports the finding's `quote_match` at ingest. Its values are `exact` (whole quote located), `partial` (half located), `unlocated` (quote supplied but absent from the extracted text), `missing` (no quote), and `unchecked` (text matching unavailable). The field describes the quote. Verify the reported value and its scientific interpretation in context.
+
+Latin query terms match at word starts, ignoring case, and a term in capitals, such as `RM`, only in capitals and not before another capital letter, so not in `RMS`; other scripts match as substrings. Rows whose own text matches every term (`"match":"finding"` or `"value"`) precede rows matched only through the enclosing finding or facet (`"context"`). `--entity` keeps papers whose digest names that object, alias, or dataset identifier; include the object in the query to select its specific findings. For `findings`, `--status` keeps findings that report a value with that status. `missing` and `without_digest` list requested papers that the library lacks or holds unread.
 
 CSV output is UTF-8 with a byte-order mark for spreadsheet tools and repeats the paper fields on every row; `--output` must lie outside the library directory. `cited_from` names the work a restated result comes from; [citing specific results](research-writing.md#cite-specific-results) covers how these rows enter manuscript writing.

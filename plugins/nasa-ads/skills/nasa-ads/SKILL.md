@@ -63,7 +63,7 @@ literature_db.py lookup "<identifier>" --topic "<what the task needs from the pa
 | `reuse_status` | Meaning | Action |
 |---|---|---|
 | `reusable` | A stored digest covers the topic | Work from the stored record as in [stored-evidence.md](references/stored-evidence.md). Skip the fetch. |
-| `targeted_reading` | A stored digest exists and lacks the topic | Read the sections that cover it from the stored text, then [extend the stored digest](references/digest-schema.md#extend-a-stored-digest). |
+| `targeted_reading` | A stored digest exists and lacks the topic | Read the sections that cover it from the stored article, then [extend the stored digest](references/digest-schema.md#extend-a-stored-digest). |
 | `needs_reading`, `not_found` | The library holds no digest of the paper | Fetch and read it as below. |
 | `version_changed` | The stored version differs from the requested one | Fetch the requested version and read it as below. |
 
@@ -121,4 +121,4 @@ Reading a paper that has no digest:
 | Capture, ingest, or enrich reports conflicting stored digests | Two records hold different readings of one text; reconcile them with [maintenance](references/library-maintenance.md#reconcile-conflicting-digests). |
 | `lookup` reports missing or changed stored objects | Restore a verified backup or fetch the exact source again. |
 | The library has the database schema of an earlier release | This release reads only its own schema and leaves the library untouched. Tell the user; release 3.2.3 converts such a library with `literature_db.py migrate`, and `--library-dir <new directory>` starts a new one. |
-| FTS5 unavailable | Use `--mode terms` or `--mode phrase`, which match literally: Latin terms from the start of a word, other scripts as substrings. |
+| FTS5 unavailable | Use `--mode terms` or `--mode phrase`, which match literally: Latin terms from the start of a word; a term in capitals such as `RM` only in capitals and not before another capital letter, so not in `RMS`; and other scripts as substrings. |

@@ -617,11 +617,12 @@ class CachedPreparationTests(unittest.TestCase):
 
 class ImportTests(unittest.TestCase):
 
-    # Import the local copy at path as the published version of the DISCOVERED paper into root/cache; return the manifest and the patched discover
-    def import_file(self, path, root, source_url=None):
+    # Import the local copy at path as the published version of the DISCOVERED paper, requested as identifier, into root/cache;
+    # return the manifest and the patched discover
+    def import_file(self, path, root, source_url=None, identifier=PAPER["bibcode"]):
 
         with patch.object(fulltext, "discover", return_value=dict(DISCOVERED)) as discover:
-            manifest = fulltext.import_local(path, PAPER["bibcode"], version="published", source_url=source_url, cache_root=root / "cache", timeout=5, max_bytes=10_000_000, environ={})
+            manifest = fulltext.import_local(path, identifier, version="published", source_url=source_url, cache_root=root / "cache", timeout=5, max_bytes=10_000_000, environ={})
 
         return manifest, discover
 
@@ -683,6 +684,8 @@ class ImportTests(unittest.TestCase):
                 self.import_file(fake, root)
             with self.assertRaisesRegex(fulltext.FullTextError, "HTTPS"):
                 self.import_file(other, root, source_url="http://example.org/paper")
+            with self.assertRaisesRegex(fulltext.FullTextError, "2304.14665v1.*2304.14665v2"):
+                self.import_file(other, root, source_url="https://arxiv.org/abs/2304.14665v2", identifier="arXiv:2304.14665v1")
             with self.assertRaisesRegex(fulltext.FullTextError, "does not exist"):
                 self.import_file(root / "missing.pdf", root)
             # A rejected copy leaves no file in the cache, though a PDF is stored to extract its text

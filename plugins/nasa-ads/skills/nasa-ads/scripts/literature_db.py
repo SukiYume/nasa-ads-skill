@@ -25,7 +25,7 @@ sys.modules.setdefault("literature_db", sys.modules[__name__])
 import ads_api, fulltext, library_catalog
 
 # Release and schema versions
-VERSION                 = "3.3.0"
+VERSION                 = "3.4.0"
 DATABASE_SCHEMA_VERSION = 4  # PRAGMA user_version of a current database
 DIGEST_SCHEMA_VERSION   = 4  # schema_version of a current digest
 
@@ -61,6 +61,12 @@ SEARCH_COLUMNS = ("paper_id", "version_id", "digest_id", "title", "authors", "ab
 MIN_QUOTE_ANCHOR_CHARS = 12  # shortest quote, in letters and digits, that can anchor a finding
 SPLIT_QUOTE_CHARS      = 40  # a quote at least this long also tries each half, so one miscopied stretch still anchors it
 MIN_TITLE_MATCH_CHARS  = 4   # shortest heading title, without its number, that matches as part of a longer label
+# Match numbers in the original text so their boundaries survive the removal of spaces and markup.
+COMPARISON_SIGNS     = "<>=≤≥≲≳⩽⩾≪≫"
+NUMBER_DASHES        = str.maketrans("‐‑–−", "----")  # one source character per replacement preserves offsets
+NUMBER_MARK_PATTERN  = re.compile(r"[-⁻](?=\.?[\d⁰¹²³⁴⁵⁶⁷⁸⁹])|(?<![A-Za-z])\.(?=\d)")
+POWER_EXPONENT       = r"(?:\^\{?[+-]?\d+\}?|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)"
+QUOTE_NUMBER_PATTERN = re.compile(rf"(?:[{COMPARISON_SIGNS}]+\s*)?[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+|(?:\s*(?:[×x·]|\\times|\\cdot)\s*10)?{POWER_EXPONENT})?")
 
 # Section and locator labels as articles print them
 SECTION_PREFIX_PATTERN     = re.compile(r"^(?:(?:sections?|sects?|secs?)(?![a-z])\.?|§)\s*", re.IGNORECASE)                       # "Sec." or "§" before a section number
@@ -77,13 +83,17 @@ HEADING_NUMBER_PATTERN     = re.compile(
 
 # Section summaries
 SUMMARIZED_SECTION_WORDS   = 150  # shortest section, in words, that a full reading summarizes
+UNREAD_SECTION_WORDS       = 30   # shortest section, in words, that a targeted reading lists as unread; a shorter one is a lead-in to its subsections or a link block of the page
 WORDS_PER_SUMMARY_CHAR     = 20   # a summary shorter than one character per this many section words is thin
 MAX_REQUIRED_SUMMARY_CHARS = 200  # a summary of at least this many characters is never thin
-# Headings no reading needs to summarize: front matter, abstract, references, and acknowledgment, funding, and author statements
+# Headings no reading needs to summarize: front matter, abstract, references, footnotes, and acknowledgment, funding,
+# availability, ethics, and author statements
 UNSUMMARIZED_HEADING_RE    = re.compile(
     r"front matter|abstract|key ?words?|"
-    r"(?:notes and )?references?(?: and notes| cited| list)?|bibliography|literature cited|"
-    r"acknowledge?ments?(?: and funding)?|funding|authors?'? contributions?|"
+    r"(?:notes and )?references?(?: and notes| cited| list)?|bibliography|literature cited|footnotes?|"
+    r"acknowledge?ments?(?: and (?:disclosure of )?funding)?|funding|authors?'? contributions?|"
+    r"(?:data|code|software|materials?)(?: and (?:code|software|materials?))? availability(?: statements?)?|"
+    r"ethics (?:approval|declarations?|statements?)|reporting summary|"
     r"competing interests?|conflicts? of interest|orcid ids"
 )
 
@@ -106,13 +116,13 @@ OVERVIEW_SNIPPET_CHARS = 300                         # characters of the overvie
 # Evidence tables: the default row limit, and the CSV columns of the two row units, findings and values
 EVIDENCE_LIMIT       = 200  # default --limit of findings and parameters
 EVIDENCE_CSV_COLUMNS = {
-    "findings" : ("bibcode", "citekey", "year", "title", "facet", "finding_id", "kind", "confidence", "statement", "locator", "quote", "cited_from", "compared_with", "values", "version_kind", "reading_status"),
-    "values"   : ("bibcode", "citekey", "year", "title", "facet", "finding_id", "statement", "kind", "confidence", "locator", *PARAMETER_FIELDS, "version_kind", "reading_status"),
+    "findings" : ("bibcode", "citekey", "year", "title", "facet", "finding_id", "kind", "confidence", "statement", "locator", "quote", "quote_match", "cited_from", "compared_with", "values", "version_kind", "arxiv_versions", "reading_status"),
+    "values"   : ("bibcode", "citekey", "year", "title", "facet", "finding_id", "statement", "kind", "confidence", "locator", "quote_match", *PARAMETER_FIELDS, "version_kind", "arxiv_versions", "reading_status"),
 }
 
 # Command output views
 ROW_INTERNAL_FIELDS   = {"paper_id", "version_id", "artifact_sha256", "content_sha256", "score", "brief", "notes"}  # search and list row fields an agent does not act on
-EVIDENCE_PAPER_FIELDS = ("bibcode", "title", "year", "version_kind", "reading_status")                          # paper fields an evidence table lists once per paper
+EVIDENCE_PAPER_FIELDS = ("bibcode", "title", "year", "version_kind", "arxiv_versions", "reading_status")            # paper fields an evidence table lists once per paper
 
 # Database tables; library_catalog.SCHEMA_SQL adds the capture, organization, and citation tables
 # settings belongs to the stored schema 4 and stays in it; the current code neither reads nor writes it
@@ -624,7 +634,7 @@ def validate_digest(raw, *, check_references=None):
         for finding_index, raw_finding in enumerate(findings_raw):
             finding_name = f"{facet_name}.findings[{finding_index}]"
             finding      = require_mapping(raw_finding, finding_name)
-            reject_unknown_fields(finding, finding_name, {"statement", "kind", "confidence", "locator", "quote", "values", "keywords", "cited_from", "compared_with"})
+            reject_unknown_fields(finding, finding_name, {"statement", "kind", "confidence", "locator", "quote", "quote_match", "values", "keywords", "cited_from", "compared_with"})
             finding["statement"]  = require_string(finding.get("statement"), f"{finding_name}.statement")
             finding["kind"]       = require_vocabulary(finding.get("kind"), f"{finding_name}.kind", FINDING_KINDS)
             finding["confidence"] = require_vocabulary(finding.get("confidence"), f"{finding_name}.confidence", CONFIDENCE_LEVELS)
@@ -734,43 +744,58 @@ def digest_template():
     }
 
 
-# (skeleton, offsets): the casefolded letters and digits of text and the offset of each in text; matching on the skeleton
-# tolerates the whitespace, hyphenation, ligature, and punctuation differences between a copied quote and extracted text
+# Searchable article characters, their original offsets, and the boundary positions inside a printed number.
+# Comparisons and numeric marks retain their meaning across whitespace, ligature, and word-hyphenation differences.
 def text_skeleton(text):
 
+    text       = text.translate(NUMBER_DASHES)
+    marks      = {match.start() for match in NUMBER_MARK_PATTERN.finditer(text)}  # offsets of the minus signs and decimal points kept
     characters = []
     offsets    = []
     for index, character in enumerate(text):
-        if character.isascii():
-            if character.isalnum():
-                characters.append(character.lower())
-                offsets.append(index)
-            continue
-        if character == "×": character = "x"
-        for piece in unicodedata.normalize("NFKC", character).casefold():
-            if piece.isalnum():
-                characters.append(piece)
-                offsets.append(index)
+        if index in marks:
+            pieces = "." if character == "." else "-"
+        elif character in COMPARISON_SIGNS:
+            pieces = character
+        elif character.isascii():
+            pieces = character.lower() if character.isalnum() else ""
+        else:
+            pieces = "".join(piece for piece in unicodedata.normalize("NFKC", "x" if character == "×" else character).casefold() if piece.isalnum())
+        characters.append(pieces)
+        offsets.extend([index] * len(pieces))
 
-    return "".join(characters), offsets
+    # Offsets bridge extraction differences. A match boundary inside one printed number would change its value.
+    inside_number = set()
+    for number in QUOTE_NUMBER_PATTERN.finditer(text):
+        start = bisect_left(offsets, number.start())
+        end   = bisect_left(offsets, number.end())
+        inside_number.update(range(start + 1, end))
+
+    return "".join(characters), offsets, inside_number
 
 
-# Span in the text of a quote, searched on the text's skeleton and offsets
-#   within : (start, end) span of the text to search first
+# Span in the text of a quote, searched on the text's skeleton and offsets; an occurrence that begins or ends inside a
+# number of the text, such as 1.23 of -1.23 or 12 of 120, is passed over for the next one. A quote of at least
+# SPLIT_QUOTE_CHARS that does not match whole tries each half, the first checked only at its start and the second only
+# at its end, since their other end is a cut of the quote
+#   within : (start, end) span of the text to search first, before the whole text
 #   return : (start, end, exact), exact False when only half of the quote matched; None when it is absent or too short
-def locate_quote(skeleton, offsets, quote, *, within=None):
+def locate_quote(skeleton, offsets, inside_number, quote, *, within=None):
 
     needle = text_skeleton(quote)[0]
     if len(needle) < MIN_QUOTE_ANCHOR_CHARS: return None
-    pieces = [(needle, True)]
+    pieces = [(needle, True, True)]  # (piece, whether it begins the quote, whether it ends it); only the whole quote does both
     if len(needle) >= SPLIT_QUOTE_CHARS:
         half = len(needle) // 2
-        pieces.extend([(needle[:half], False), (needle[half:], False)])
-    bounds = (bisect_left(offsets, within[0]), bisect_left(offsets, within[1])) if within else None  # the span in skeleton positions
-    for piece, exact in pieces:
-        position = skeleton.find(piece, *bounds) if bounds else -1
-        if position < 0: position = skeleton.find(piece)
-        if position >= 0: return offsets[position], offsets[position + len(piece) - 1] + 1, exact
+        pieces.extend([(needle[:half], True, False), (needle[half:], False, True)])
+    spans = [(bisect_left(offsets, within[0]), bisect_left(offsets, within[1]))] if within else []  # the span in skeleton positions
+    spans.append((0, len(skeleton)))
+    for piece, head, tail in pieces:
+        for start, end in spans:
+            position = skeleton.find(piece, start, end)
+            while position >= 0 and ((head and position in inside_number) or (tail and position + len(piece) in inside_number)):
+                position = skeleton.find(piece, position + 1, end)
+            if position >= 0: return offsets[position], offsets[position + len(piece) - 1] + 1, head and tail
 
     return None
 
@@ -850,26 +875,31 @@ def section_at(sections, offset):
     return sections[-1] if sections else None
 
 
-# Look up each finding's quote in the article text, first in the section its locator names
+# Record the computed quote_match on every incoming finding, searching its named section first
 #   sections : the article_sections of the text
-#   return   : counts quoted and located, and the ids of the findings whose quote is unlocated
+#   return   : counts quoted and located, and the ids of the findings whose quote matches only in part or is unlocated
 def quote_anchors(digest, text, sections):
 
-    skeleton, offsets = text_skeleton(text)
+    skeleton          = text_skeleton(text) if text is not None else None
     located           = 0
     quoted            = 0
+    partial           = []
     unlocated         = []
     for identifier, _facet, finding in iter_findings(digest):
-        if not finding.get("quote"): continue
+        finding["quote_match"] = "missing" if not finding.get("quote") else "unchecked"
+        if not finding.get("quote") or skeleton is None: continue
         quoted += 1
         section = match_section(sections, finding.get("locator", {}).get("section"))
-        span    = (section["start"], section["end"]) if section else None
-        if locate_quote(skeleton, offsets, finding["quote"], within=span):
-            located += 1
-        else:
+        hit     = locate_quote(*skeleton, finding["quote"], within=(section["start"], section["end"]) if section else None)
+        if hit is None:
+            finding["quote_match"] = "unlocated"
             unlocated.append(identifier)
+        else:
+            finding["quote_match"] = "exact" if hit[2] else "partial"
+            located               += 1
+            if not hit[2]: partial.append(identifier)
 
-    return {"quoted": quoted, "located": located, "unlocated": unlocated}
+    return {"quoted": quoted, "located": located, "partial": partial, "unlocated": unlocated} if skeleton is not None else None
 
 
 # The digest's section gists keyed by the start of the article section each heading matches; the first gist wins
@@ -887,8 +917,10 @@ def summaries_by_section(digest, sections):
 #   sections : the article_sections of the text
 #   title    : article title, whose heading never needs a summary
 #   return   : summarized (sections with a gist), thin (headings whose gist is short for the section), and for a targeted reading unread
-# A full reading summarizes every section of at least SUMMARIZED_SECTION_WORDS words apart from the front matter before the
-# abstract, the title, and the headings UNSUMMARIZED_HEADING_RE names; leaving one out raises LiteratureError
+# The sections a reading covers leave out the front matter before the abstract, the title, and the headings
+# UNSUMMARIZED_HEADING_RE names. A full reading summarizes each of the others that has at least SUMMARIZED_SECTION_WORDS
+# words, and leaving one out raises LiteratureError; a targeted reading lists as unread each one without a gist that has
+# at least UNREAD_SECTION_WORDS words
 def section_coverage(digest, text, sections, *, title=None):
 
     summaries    = summaries_by_section(digest, sections)
@@ -896,20 +928,22 @@ def section_coverage(digest, text, sections, *, title=None):
     names        = [heading_title(section["heading"]) for section in sections]
     body_start   = sections[names.index("abstract")]["start"] if "abstract" in names else 0
     title_key    = fulltext.heading_key(title or "")
-    unsummarized = []  # sections a full reading must summarize and a targeted one reports as unread
+    unsummarized = []  # sections a full reading must summarize
+    unread       = []  # sections a targeted reading has not covered
     thin         = []
     for section, name in zip(sections, names):
         words   = fulltext.count_words(text[section["start"] : section["end"]])
         summary = summaries.get(section["start"])
         if summary is None:
-            if words >= SUMMARIZED_SECTION_WORDS and not UNSUMMARIZED_HEADING_RE.fullmatch(name) and section["start"] >= body_start and fulltext.heading_key(section["heading"]) != title_key:
-                unsummarized.append(section["heading"])
+            if UNSUMMARIZED_HEADING_RE.fullmatch(name) or section["start"] < body_start or fulltext.heading_key(section["heading"]) == title_key: continue
+            if words >= SUMMARIZED_SECTION_WORDS: unsummarized.append(section["heading"])
+            if words >= UNREAD_SECTION_WORDS: unread.append(section["heading"])
         elif len(summary) < min(MAX_REQUIRED_SUMMARY_CHARS, words // WORDS_PER_SUMMARY_CHAR):
             thin.append(section["heading"])
     if status == "full" and unsummarized:
         raise LiteratureError("A full reading summarizes every section of the article. Add these sections under their printed headings, each with its gist: " + listed_ids(unsummarized, len(unsummarized)) + ".", 2)
     coverage = {"summarized": len(summaries), "thin": thin}
-    if status == "targeted": coverage["unread"] = unsummarized
+    if status == "targeted": coverage["unread"] = unread
 
     return coverage
 
@@ -1129,7 +1163,7 @@ def validate_visual_coverage(selected, digest):
 
 # Check a manifest's files against its hashes and the digest's reading status
 #   fulltext             : the content hash is the canonical-text hash of the extracted text; the reading is full or targeted
-#   needs_visual_reading : the content hash is the artifact hash; the visual reading covers every page
+#   needs_visual_reading : the content hash is the artifact hash; ingest_record checks the page coverage of the digest to store
 #   return               : the checked files, hashed and read once for the whole ingest: artifact_path and its sha256,
 #                          text_path, text_sha256, and text (all None without extracted text), and the content_sha256 of the
 #                          article version
@@ -1164,19 +1198,18 @@ def validate_ingest_manifest(manifest, digest):
         if selected.get("content_sha256") and content_hash != selected["content_sha256"]: raise LiteratureError("Selected content hash does not match its full-text manifest.", 2)
         if digest["reading"]["status"] == "visual": raise LiteratureError("A text-bearing fulltext manifest cannot use visual-only reading status.", 2)
     else:
-        if digest["reading"]["status"] != "visual": raise LiteratureError("A needs_visual_reading manifest requires visual reading coverage.", 2)
-        validate_visual_coverage(selected, digest)
+        if digest["reading"]["status"] == "full": raise LiteratureError("A needs_visual_reading manifest takes a visual digest; a full reading needs extracted text.", 2)
         content_hash = artifact_hash
         if selected.get("content_sha256") and selected["content_sha256"] != artifact_hash: raise LiteratureError("A visual-reading manifest must use the raw artifact hash as its content identity.", 2)
 
     return {"artifact_path": artifact, "sha256": artifact_hash, "text_path": text_path, "text_sha256": text_hash, "text": text, "content_sha256": content_hash}
 
 
-# Copy source to destination through a temporary name; an existing destination is kept, since the object store path of a
-# file holds the hash of its content
-def atomic_copy(source, destination):
+# Copy source to destination through a temporary name; a destination that holds the content is kept, and a damaged one is replaced
+#   sha256 : hash of the source, which the caller has checked
+def atomic_copy(source, destination, sha256):
 
-    if destination.is_file(): return
+    if destination.is_file() and fulltext.sha256_file(destination) == sha256: return
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f".{destination.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
     try:
@@ -1199,7 +1232,7 @@ def store_objects(library_dir, manifest, checked):
     output_format = str(selected.get("actual_format") or "artifact").lower()
     if output_format not in {"pdf", "html"}: output_format = "artifact"
     artifact_destination = object_dir / f"article.{output_format}"
-    atomic_copy(checked["artifact_path"], artifact_destination)
+    atomic_copy(checked["artifact_path"], artifact_destination, artifact_hash)
     artifact_path = str(artifact_destination.resolve())
 
     # Extracted text, named by its own hash
@@ -1207,7 +1240,7 @@ def store_objects(library_dir, manifest, checked):
     text_path = None
     if text_hash is not None:
         text_destination = object_dir / f"article-{text_hash}.txt"
-        atomic_copy(checked["text_path"], text_destination)
+        atomic_copy(checked["text_path"], text_destination, text_hash)
         text_path = str(text_destination.resolve())
 
     # Stored manifest, named by the source and content it describes; selected points at the stored copies
@@ -1693,19 +1726,25 @@ def prepare_ingest_digest(connection, paper_ids, version_kind, content_sha256, d
 #   accept_warnings       : store the digest although digest_warnings reports warnings, which otherwise raise LiteratureError
 def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_digest=False, accept_warnings=False):
 
-    # 1. Check the manifest's files and the stored readings before anything is copied
+    # 1. Check the manifest and its files before anything is copied
     aliases      = validate_paper_metadata(manifest)
     checked      = validate_ingest_manifest(manifest, digest)
     version_kind = manifest_version_kind(manifest)
-    prepare_ingest_digest(connection, paper_ids_for_aliases(connection, aliases), version_kind, checked["content_sha256"], digest, merge=merge, replace_digest=replace_digest)
 
-    # 2. Check quotes and section summaries against the article text
-    anchors      = coverage = None
+    # 2. Compute quote matches before comparing or merging the incoming digest with a stored reading
+    sections     = []
+    coverage     = None
     article_text = checked["text"]
     if article_text is not None:
         sections = article_sections(article_text, manifest, digest)
         coverage = section_coverage(digest, article_text, sections, title=manifest.get("title"))
-        anchors  = quote_anchors(digest, article_text, sections)
+    anchors  = quote_anchors(digest, article_text, sections)
+    to_store = prepare_ingest_digest(connection, paper_ids_for_aliases(connection, aliases), version_kind, checked["content_sha256"], digest, merge=merge, replace_digest=replace_digest)
+    # A scan is read whole: the digest to store, the incoming one or its merge into the stored one, is visual and covers every page
+    if manifest["status"] == "needs_visual_reading":
+        if to_store["reading"]["status"] != "visual": raise LiteratureError("A needs_visual_reading manifest requires visual reading coverage; a targeted digest adds to a stored visual digest.", 2)
+        validate_visual_coverage(manifest["selected"], to_store)
+
     warnings = digest_warnings(digest, anchors, coverage)
     if warnings and not accept_warnings:
         raise LiteratureError("The digest was not stored. Fix each point below, or pass --accept-warnings when the remaining ones are false positives:\n" + "\n".join(f"- {warning['message']}" for warning in warnings), 2)
@@ -1832,14 +1871,24 @@ def preferred_version(connection, paper_id, artifact_hash=None, identifier=None)
     ).fetchone()
 
 
-# Whether haystack contains the topic, or each of its words, ignoring case
+# Pattern of a search term, searched in the original text so that match offsets point into it. A term of capital letters,
+# such as RM, is an acronym: it matches in capitals at a word start and not before another capital, so RM finds RMs and
+# RM_obs but not RMS or rms. Any other term ignores case and matches at a word start when it begins with a Latin letter or
+# digit, and anywhere otherwise
+def term_pattern(term):
+
+    if re.fullmatch("[A-Z]+", term): return re.compile(r"(?<![0-9A-Za-z])" + term + r"(?![A-Z])")
+    word_start = r"(?<![0-9a-z])" if re.match(r"[0-9a-z]", term, re.IGNORECASE) else ""
+
+    return re.compile(word_start + re.escape(term), re.IGNORECASE)
+
+
+# Whether haystack contains the topic, or each of its words, as term_pattern matches them
 def text_covers(haystack, topic):
 
-    needle = topic.strip().casefold()
-    if not needle: return False
-    haystack = haystack.casefold()
+    words = topic.split()
 
-    return needle in haystack or all(token in haystack for token in needle.split())
+    return bool(words) and (term_pattern(" ".join(words)).search(haystack) is not None or all(term_pattern(word).search(haystack) for word in words))
 
 
 # Whether a facet covers a topic, as text_covers decides, through its names and summary or the statements, quotes, keywords,
@@ -2090,15 +2139,6 @@ def paragraph_chunks(text, max_chars):
         chunks.append((start, end))
 
     return chunks
-
-
-# Case-insensitive pattern of a search term, searched in the original text so that match offsets point into it: a term
-# that begins with a Latin letter or digit matches at a word start, and any other term anywhere
-def term_pattern(term):
-
-    word_start = r"(?<![0-9a-z])" if re.match(r"[0-9a-z]", term, re.IGNORECASE) else ""
-
-    return re.compile(word_start + re.escape(term), re.IGNORECASE)
 
 
 # Bounded passages of a stored article instead of its whole text
@@ -2521,12 +2561,10 @@ def evidence_table(connection, unit, *, query="", identifiers=(), entity=None, k
     matched        = []
     without_digest = []
     papers_scanned = 0
-    seen_papers    = set()
+    used_versions  = {}  # paper id -> id of the digested version its rows come from
     for paper, identifier in candidates:
         paper_id = int(paper["id"])
-        if paper_id in seen_papers: continue
-        seen_papers.add(paper_id)
-        year = paper["year"]
+        year     = paper["year"]
         if year_from is not None and (year is None or year < year_from): continue
         if year_to is not None and (year is None or year > year_to): continue
         if not library_catalog.matches_organization(connection, paper_id, collection=collection, role=role, tag=tag): continue
@@ -2534,7 +2572,14 @@ def evidence_table(connection, unit, *, query="", identifiers=(), entity=None, k
         if version is None or version["digest_id"] is None:
             if identifiers: without_digest.append(identifier)
             continue
-        digest = json.loads(version["digest_json"])
+        # A paper named twice gives its rows once; the output lists a paper under one citekey, which holds one version
+        version_id = int(version["id"])
+        if paper_id in used_versions:
+            if used_versions[paper_id] != version_id: raise LiteratureError(f"--paper names two stored versions of one paper, the second as {identifier}; query one version at a time.", 2)
+            continue
+        used_versions[paper_id] = version_id
+        labels                  = sorted(row[0] for row in connection.execute("SELECT arxiv_id FROM version_labels WHERE version_id = ?", (version_id,)))
+        digest                  = json.loads(version["digest_json"])
         if entity_needle and not digest_names_entity(digest, entity_needle): continue
         papers_scanned += 1
         for facet in digest["facets"]:
@@ -2549,8 +2594,9 @@ def evidence_table(connection, unit, *, query="", identifiers=(), entity=None, k
                     "citekey"        : None,
                     "title"          : paper["title"],
                     "year"           : year,
-                    "version_id"     : int(version["id"]),
+                    "version_id"     : version_id,
                     "version_kind"   : version["version_kind"],
+                    "arxiv_versions" : labels,
                     "reading_status" : version["reading_status"],
                     "facet"          : facet["key"],
                     "facet_label"    : facet["label"],
@@ -2559,6 +2605,7 @@ def evidence_table(connection, unit, *, query="", identifiers=(), entity=None, k
                     "kind"           : finding["kind"],
                     "confidence"     : finding["confidence"],
                     "locator"        : finding["locator"],
+                    "quote_match"    : finding["quote_match"],
                     "cited_from"     : finding.get("cited_from"),
                     "compared_with"  : finding.get("compared_with", []),
                 }
@@ -2618,8 +2665,8 @@ def evidence_csv(table):
                 cells.append("; ".join(f"{key} {row['locator'][key]}" for key in LOCATOR_FIELDS if row["locator"].get(key)))  # such as section 2.3; table 1
             elif column == "values":
                 cells.append("; ".join(value_text(value) for value in row["values"]))
-            elif column == "compared_with":
-                cells.append("; ".join(row["compared_with"]))
+            elif column in {"compared_with", "arxiv_versions"}:
+                cells.append("; ".join(row[column]))
             elif column == "range":
                 bounds = row.get("range")
                 cells.append(f"[{bounds[0]}, {bounds[1]}]" if bounds else "")
@@ -3083,7 +3130,8 @@ def lookup_output(result):
     return {"results": rows}
 
 
-# Ingest report for output: what was stored and what it still needs
+# Ingest report for output: what was stored, the findings whose quote matched the article text only in part, and what the
+# paper still needs
 def ingest_output(report):
 
     return trimmed(
@@ -3095,6 +3143,7 @@ def ingest_output(report):
             "unread_sections"       : report.get("unread_sections"),
             "manifest_path"         : report["object_paths"]["manifest"],
             "accepted_warnings"     : [item["message"] for item in report["warnings"]],
+            "partial_quotes"        : report.get("anchors", {}).get("partial"),
             "classification_status" : report["classification_status"],
         }
     )
@@ -3120,7 +3169,7 @@ def evidence_output(table):
     papers = {}
     rows   = []
     for row in table["results"]:
-        papers.setdefault(row["citekey"], {field: row[field] for field in EVIDENCE_PAPER_FIELDS})
+        papers.setdefault(row["citekey"], trimmed({field: row[field] for field in EVIDENCE_PAPER_FIELDS}))
         row = trimmed(row, {*EVIDENCE_PAPER_FIELDS, "paper_id", "version_id", "facet", "facet_label"})
         if row["match"] == "all": del row["match"]
         rows.append(row)

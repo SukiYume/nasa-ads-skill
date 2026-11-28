@@ -235,11 +235,16 @@ class LibraryWorkflowTests(LibraryTestCase):
         digest = sample_digest()
         digest["facets"][0]["findings"][0]["values"].append({"name": "spin-down timescale", "value": "5e-3", "unit": "s", "status": "predicted", "model": "pair cascade"})
         self.ingest(digest=digest)
-        for topic in ("spin-down", "pair cascade", "1076 bursts in total", "FRB 20220912A"):
+        for topic in ("spin-down", "pair cascade", "1076 bursts in total", "FRB 20220912A", "RM"):
             with self.subTest(topic=topic):
                 result = self.lookup(topics=[topic])
                 self.assertEqual(result["reuse_status"], "reusable")
                 self.assertEqual(result["matched_topics"], [topic])
+        # A topic matches from the start of a word, so ate inside rate is not covered
+        self.assertEqual(self.lookup(topics=["ate"])["reuse_status"], "targeted_reading")
+        # A topic in capitals matches that acronym only, so a digest that writes RMS noise where this one writes RM misses RM
+        self.ingest(digest=json.loads(json.dumps(digest).replace("RM", "RMS noise")), replace_digest=True)
+        self.assertEqual(self.lookup(topics=["RM"])["missing_topics"], ["RM"])
 
     def test_visual_ingest_keeps_raw_artifact_content_identity(self):
 
@@ -261,8 +266,16 @@ class LibraryWorkflowTests(LibraryTestCase):
         digest = sample_digest()
         digest["reading"].update({"status": "visual", "sections": [{"heading": "Pages 1-12 scientific content"}], "visual_page_ranges": ["1-12"], "notes": "All twelve rendered pages were inspected."})
 
-        result = self.ingest(manifest=manifest, digest=digest)
+        addition            = sample_digest()
+        addition["reading"] = {"status": "targeted", "sections": [{"heading": "Pages 3-4 polarization", "gist": "Polarization results."}], "visual_page_ranges": ["3-4"]}
+        addition["facets"][0]["findings"][0]["statement"] = "A result read on a later visit to pages 3 and 4."
+        with self.assertRaisesRegex(literature_db.LiteratureError, "visual"):
+            self.ingest(manifest=manifest, digest=addition)
 
+        result = self.ingest(manifest=manifest, digest=digest)
+        added  = self.ingest(manifest=manifest, digest=addition)
+
+        self.assertEqual((added["status"], added["reading_status"]), ("updated", "visual"))
         self.assertEqual(result["content_sha256"], artifact_hash)
         version = literature_db.preferred_version(self.connection, int(result["paper_id"]))
         self.assertIsNotNone(version)
@@ -485,6 +498,34 @@ class LibraryWorkflowTests(LibraryTestCase):
         self.assertIn("maximum rate = 390 hr^-1 [fitted]", first)
         self.assertIn("Zhou et al. 2022", first)
 
+    def test_evidence_rows_name_the_arxiv_version_they_were_read_from(self):
+
+        versions = {}  # label -> id of the stored version
+        for label, count in (("v1", 1000), ("v2", 2000)):
+            root = self.root / label
+            root.mkdir()
+            manifest                                                 = sample_manifest(root, body=label.encode(), text_body=f"The {label} text of the article.")
+            manifest["selected"]["candidate"]["version"]             = "preprint"
+            manifest["selected"]["final_url"]                        = f"https://arxiv.org/html/2304.14665{label}"
+            digest                                                   = sample_digest()
+            digest["facets"][0]["findings"][0]["values"][0]["value"] = count
+            if label == "v1":
+                # A copy imported as arXiv:2304.14665v1 without the address it came from
+                manifest.update(input="arXiv:2304.14665v1", input_type="arxiv", normalized_identifier="2304.14665v1")
+                manifest["selected"].update(candidate={"source": "user", "version": "preprint", "format": "html", "url": ""}, final_url=None)
+            versions[label] = self.ingest(manifest, digest)["version_id"]
+
+        # Rows of each version: the one --paper pins, and by default the latest; lookup selects the pinned one too
+        first  = literature_db.evidence_table(self.connection, "values", identifiers=["arXiv:2304.14665v1"])
+        latest = literature_db.evidence_table(self.connection, "values")
+        lookup = self.lookup("arXiv:2304.14665v1")
+        self.assertEqual((lookup["reuse_status"], lookup["version"]["id"]), ("reusable", versions["v1"]))
+        for table, expected in ((first, (1000, ["2304.14665v1"])), (latest, (2000, ["2304.14665v2"]))):
+            self.assertEqual([(row["value"], row["arxiv_versions"]) for row in table["results"] if row["name"] == "burst count"], [expected])
+        self.assertEqual(literature_db.evidence_output(first)["papers"]["2023ApJ...955..142Z"]["arxiv_versions"], ["2304.14665v1"])
+        with self.assertRaisesRegex(literature_db.LiteratureError, "two stored versions"):
+            literature_db.evidence_table(self.connection, "values", identifiers=["arXiv:2304.14665v1", "arXiv:2304.14665v2"])
+
     def test_parameters_list_unknown_papers_as_missing(self):
 
         self.ingest()
@@ -624,6 +665,9 @@ class LibraryWorkflowTests(LibraryTestCase):
         self.assertEqual(assessment["reuse_status"], "needs_reading")
         self.assertIn("reason", assessment)
         self.assertNotIn("digest", assessment)
+        # Ingesting the intact source again replaces the damaged stored text
+        self.ingest()
+        self.assertEqual(self.lookup()["reuse_status"], "reusable")
 
     def test_stored_manifest_supports_merge_after_download_cache_disappears(self):
 
@@ -669,9 +713,9 @@ class ArticleTextTests(unittest.TestCase):
 
     def test_quotes_match_across_extraction_differences(self):
 
-        text     = "The bursts show Faraday rotation measures bordering 9.3 × 104 rad m−2.\nThe ﬁtted spectral in-\ndex is steep.\n"
+        text     = "The bursts show Faraday rotation measures bordering 9.3 × 104 rad m−2.\nThe ﬁtted spectral in-\ndex is steep.\nThe mean offset is −1.23 mJy in all bands.\nIn 2019 12 bursts were detected at 120 MHz, with a duty cycle of 0.25 and a fluence of 12.5 Jy ms.\nThe brightest burst came on day 12. 5 more followed.\n"
         skeleton = literature_db.text_skeleton(text)
-        for quote in ("Faraday rotation measures bordering 9.3 x 10^4 rad m^-2", "the fitted spectral index is steep"):
+        for quote in ("Faraday rotation measures bordering 9.3 x 10^4 rad m^-2", "the fitted spectral index is steep", "the mean offset is -1.23 mJy", "-1.23 mJy in all bands", "12 bursts were detected at 120 MHz", "the brightest burst came on day 12"):
             with self.subTest(quote=quote):
                 hit = literature_db.locate_quote(*skeleton, quote)
                 self.assertIsNotNone(hit)
@@ -679,7 +723,39 @@ class ArticleTextTests(unittest.TestCase):
         partial = literature_db.locate_quote(*skeleton, "Faraday rotation measures bordering an entirely different number")
         self.assertEqual(partial[2], False)
         self.assertIsNone(literature_db.locate_quote(*skeleton, "rad m"))
+        # A number with another sign or decimal place is another number, and a quote that begins or ends inside a number of the
+        # text does not match it
+        for quote in ("the mean offset is 1.23 mJy", "the mean offset is -12.3 mJy", "+1.23 mJy in all bands", "25 and a fluence of", "bursts were detected at 12", "and a fluence of 12"):
+            with self.subTest(quote=quote):
+                self.assertIsNone(literature_db.locate_quote(*skeleton, quote))
         self.assertIsNone(literature_db.locate_quote(*skeleton, "a sentence the paper never wrote"))
+
+        # Signs, exponent signs, and decimal points of numbers are compared; the dash form, the markup of an exponent, the point
+        # of an abbreviation, and the hyphen of a word are not
+        pairs = (
+            ("1e-3", "1e+3", False),
+            (".25", "25", False),
+            ("-1.23 mJy", "+1.23 mJy", False),
+            ("10^{-2}", "10^{2}", False),
+            ("m^-2", "m−2", True),
+            ("10^{-2}", "10−2", True),
+            ("Fig.2", "Fig. 2", True),
+            ("X-ray", "Xray", True),
+            ("10–20", "10-20", True),
+        )
+        for first, second, same in pairs:
+            with self.subTest(first=first, second=second):
+                self.assertEqual(literature_db.text_skeleton(first)[0] == literature_db.text_skeleton(second)[0], same)
+
+        # A quote can start or end at a complete limit or scientific value. Reversals and truncated exponents lose the exact match.
+        for left, right in (("<2", ">2"), ("≤2", "≥2"), ("2.5e-3", "2.5"), ("2.5 × 10⁻³", "2.5 × 10³"), ("2.5 × 10⁻³", "2.5"), (r"2.5 \times 10^{-3}", "2.5"), ("1e+3", "1e-3"), (".25", "25"), ("-1.23", "+1.23"), ("120", "12")):
+            for fmt in ("{} mJy is the offset", "The measured offset is {}"):
+                for number, other in ((left, right), (right, left)):
+                    article = literature_db.text_skeleton(fmt.format(number))
+                    with self.subTest(number=number, other=other, fmt=fmt):
+                        self.assertTrue(literature_db.locate_quote(*article, fmt.format(number))[2])
+                        self.assertIsNone(literature_db.locate_quote(*article, fmt.format(other)))
+
 
     def test_section_labels_resolve_numbers_prefixes_and_titles(self):
 
@@ -731,7 +807,8 @@ class ArticleTextTests(unittest.TestCase):
     def test_full_reading_must_summarize_every_article_section(self):
 
         body                          = " ".join(["The fitted model describes the observed burst energies well."] * 30)
-        text                          = f"A Study of Bursts\n\nAbstract\nA short abstract.\n\n1 Introduction\n{body}\n\n2 Observations\n{body}\n\n3 Results\nA short section.\n\nReferences\n{body}\n"
+        outlook                       = " ".join(["Further monitoring will test the fitted model."] * 8)
+        text                          = f"A Study of Bursts\n\nAbstract\nA short abstract.\n\n1 Introduction\n{body}\n\n2 Observations\n{body}\n\n3 Results\nA short section.\n\n4 Outlook\n{outlook}\n\nReferences\n{body}\n"
         digest                        = minimal_digest()
         digest["reading"]["sections"] = [{"heading": "1 Introduction", "gist": "背景。"}, {"heading": "3 Results", "gist": "结果。"}]
         with self.assertRaisesRegex(literature_db.LiteratureError, "2 Observations"):
@@ -757,8 +834,10 @@ class ArticleTextTests(unittest.TestCase):
 
         targeted = minimal_digest()
         targeted.pop("overview")
-        targeted["reading"] = {"status": "targeted", "sections": [{"heading": "3 Results", "gist": "结果。"}], "unread_sections": ["Other sections"]}
-        self.assertEqual(page_coverage(targeted, text), {"summarized": 1, "thin": [], "unread": ["1 Introduction", "2 Observations"]})
+        targeted["reading"] = {"status": "targeted", "sections": [{"heading": "2 Observations", "gist": "FAST 的 L 波段观测配置与爆发搜索流程。"}], "unread_sections": ["Other sections"]}
+        # A body section without a summary is unread also when it is too short for a full reading to summarize, as 4 Outlook
+        # is; the few words of 3 Results are left out
+        self.assertEqual(page_coverage(targeted, text), {"summarized": 1, "thin": [], "unread": ["1 Introduction", "4 Outlook"]})
 
 
 class PassageTests(LibraryTestCase):
@@ -776,7 +855,7 @@ class PassageTests(LibraryTestCase):
 
     def test_ingest_reports_located_quotes(self):
 
-        self.assertEqual(self.result["anchors"], {"quoted": 5, "located": 5, "unlocated": []})
+        self.assertEqual(self.result["anchors"], {"quoted": 5, "located": 5, "partial": [], "unlocated": []})
         self.assertEqual(self.result["section_summaries"], {"summarized": 4, "thin": []})
         self.assertEqual(self.result["warnings"], [])
 
@@ -847,9 +926,10 @@ class PassageTests(LibraryTestCase):
 
     def test_ingest_stores_a_digest_with_warnings_only_when_accepted(self):
 
-        digest      = current_digest()
-        digest["facets"][1]["findings"][0]["quote"] = "a sentence the paper never wrote"
-        digest_path = self.root / "digest.json"
+        digest                                      = current_digest()
+        digest["facets"][0]["findings"][0]["quote"] = "Across seventeen sessions we detected 1076 bursts in total, and the peak rate reached 3900 bursts per hour"
+        digest["facets"][1]["findings"][1]["quote"] = "a sentence the paper never wrote"
+        digest_path                                 = self.root / "digest.json"
         digest_path.write_text(json.dumps(in_chinese(digest)), encoding="utf-8")
         manifest_path = self.root / "manifest.json"
         manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
@@ -858,7 +938,7 @@ class PassageTests(LibraryTestCase):
         stderr  = io.StringIO()
         code    = literature_db.run(command, stdout=io.StringIO(), stderr=stderr)
         self.assertEqual(code, 2)
-        self.assertIn("circular-polarization.1", stderr.getvalue())
+        self.assertIn("circular-polarization.2", stderr.getvalue())
         self.assertEqual(list((library / "objects").rglob("*")), [])
 
         output = io.StringIO()
@@ -867,7 +947,15 @@ class PassageTests(LibraryTestCase):
         report = json.loads(output.getvalue())
         self.assertEqual(report["status"], "ingested")
         self.assertEqual(len(report["accepted_warnings"]), 1)
-        self.assertIn("circular-polarization.1", report["accepted_warnings"][0])
+        self.assertIn("circular-polarization.2", report["accepted_warnings"][0])
+        # A quote that matches the text only in part is stored and listed
+        self.assertEqual(report["partial_quotes"], ["activity-event-rate.1"])
+        for command in ("findings", "parameters"):
+            output = io.StringIO()
+            self.assertEqual(literature_db.run(["--library-dir", str(library), command], stdout=output), 0)
+            matches = {row["finding_id"]: row["quote_match"] for row in json.loads(output.getvalue())["results"]}
+            self.assertEqual(matches["activity-event-rate.1"], "partial")
+            self.assertEqual(matches["circular-polarization.2"], "unlocated")
 
 
 class SearchIndexTests(LibraryTestCase):

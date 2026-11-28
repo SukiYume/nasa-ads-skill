@@ -7,7 +7,7 @@
 Literature reviews · Manuscript evidence · Local Web · BibTeX
 
 [![SciX](https://img.shields.io/badge/Literature-SciX-0B3D91)](https://scixplorer.org/)
-[![Version](https://img.shields.io/badge/version-3.3.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-3.4.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
 [![Local Web](https://img.shields.io/badge/Library-Local%20Web-167D8D)](#open-the-web-library)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
@@ -255,7 +255,7 @@ python "$nasaAdsSkill/scripts/adslib.py" --version
 python "$nasaAdsSkill/scripts/ads_api.py" --no-store search --query 'bibcode:2016PhRvL.116f1102A' --fields 'bibcode,title,year' --rows 1
 ```
 
-All four versions should read `3.3.0`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
+All four versions should read `3.4.0`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
 
 <details>
 <summary><strong>Full-text and library checks</strong></summary>
@@ -375,7 +375,7 @@ python "$nasaAdsSkill/scripts/literature_db.py" parameters "rotation measure" --
 python "$nasaAdsSkill/scripts/literature_db.py" parameters --paper "2016PhRvL.116f1102A" --format csv --output parameters.csv
 ```
 
-Each row shows the citation key, the finding and its `finding_id`, location, and the original source in `cited_from` when the paper restates earlier work; `papers` lists each paper's title, article version, and reading level once. `--kind prediction` selects model predictions, and `--status fitted` or `--status upper-limit` narrows the value type. Results come from saved readings; a requested paper listed under `without_digest` has not been read yet.
+Each row shows the citation key, the finding and its `finding_id`, location, and the original source in `cited_from` when the paper restates earlier work; `papers` lists each paper's title, article version, and reading level once. `--kind prediction` selects model predictions, and `--status fitted` or `--status upper-limit` narrows the value type. Results come from saved readings; a requested paper listed under `without_digest` has not been read yet. The `quote_match` field shows how much of the finding's quote was located in the stored text.
 
 `passage` prints a small part of a saved article: the paragraph behind a finding, one section, or the paragraphs that mention a term. Checking a cited number this way takes one paragraph of reading.
 

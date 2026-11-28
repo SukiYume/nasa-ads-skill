@@ -7,7 +7,7 @@
 文献综述 · 写作证据 · 本地 Web · BibTeX
 
 [![SciX](https://img.shields.io/badge/Literature-SciX-0B3D91)](https://scixplorer.org/)
-[![Version](https://img.shields.io/badge/version-3.3.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-3.4.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
 [![Local Web](https://img.shields.io/badge/Library-Local%20Web-167D8D)](#打开-web-文献库)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
@@ -255,7 +255,7 @@ python "$nasaAdsSkill/scripts/adslib.py" --version
 python "$nasaAdsSkill/scripts/ads_api.py" --no-store search --query 'bibcode:2016PhRvL.116f1102A' --fields 'bibcode,title,year' --rows 1
 ```
 
-四个版本号都应为 `3.3.0`，检索结果应包含 `2016PhRvL.116f1102A`。如果 Windows 上以 `py -3` 注册 Python，请改用 `py -3`。`--no-store` 让测试结果不进入你的文献库。
+四个版本号都应为 `3.4.0`，检索结果应包含 `2016PhRvL.116f1102A`。如果 Windows 上以 `py -3` 注册 Python，请改用 `py -3`。`--no-store` 让测试结果不进入你的文献库。
 
 <details>
 <summary><strong>全文与文献库检查</strong></summary>
@@ -375,7 +375,7 @@ python "$nasaAdsSkill/scripts/literature_db.py" parameters "rotation measure" --
 python "$nasaAdsSkill/scripts/literature_db.py" parameters --paper "2016PhRvL.116f1102A" --format csv --output parameters.csv
 ```
 
-每一行显示引用键、对应结论及其 `finding_id`、原文位置；文章转述前人结果时，`cited_from` 给出原始出处。`papers` 把每篇论文的标题、文章版本和阅读层级列出一次。`--kind prediction` 筛选模型预测，`--status fitted` 或 `--status upper-limit` 限定数值类型。结果来自已存的阅读记录；出现在 `without_digest` 中的论文还没有读过。
+每一行显示引用键、对应结论及其 `finding_id`、原文位置；文章转述前人结果时，`cited_from` 给出原始出处。`papers` 把每篇论文的标题、文章版本和阅读层级列出一次。`--kind prediction` 筛选模型预测，`--status fitted` 或 `--status upper-limit` 限定数值类型。结果来自已存的阅读记录；出现在 `without_digest` 中的论文还没有读过。每行的 `quote_match` 会标明原文摘句的匹配情况，方便引用时核对。
 
 `passage` 只输出已存原文的一小部分：某条结论所在的段落、一个章节，或提到某个词的段落。用它核对引用的数值，只需读一段。
 
