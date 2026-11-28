@@ -76,7 +76,7 @@ Reading a paper that has no digest:
 1. Run `fulltext.py fetch "<identifier>"`, or `fulltext.py import` for a copy the user supplies. A `fulltext` result gives `text_path`, `manifest_path`, and the article's `sections` with their line ranges and word counts. Other statuses are handled in [fetch results](references/fulltext.md#fetch-results).
 2. Decide how much to read. Read the whole body when the user asks to read, summarize, or assess the paper, when a manuscript argument rests on it, or when the question is whether the paper lacks something. Otherwise read the complete sections that the question needs.
 3. Read those sections from `text_path` by line range, and write the digest while reading: [digest-schema.md](references/digest-schema.md).
-4. Run `literature_db.py ingest --manifest "<manifest_path>" --digest "<digest.json>"`. It checks the digest against the article and stores both. When the report shows `"classification_status":"pending"`, run `collections` to see the existing topic paths, then `annotate "<identifier>" --collection "<topic path>"`; a new path is created with its parents.
+4. Run `literature_db.py ingest --manifest "<manifest_path>" --digest "<digest.json>"`, passing `--collection "<topic path>"` (and `--role` / `--note` when applicable) directly once you know the existing paths from `collections`. If `"classification_status":"pending"` remains, run `collections` and `annotate "<identifier>" --collection "<topic path>"`; a new path is created with its parents.
 5. Answer from what was read, and label anything taken only from the abstract as abstract-level.
 
 ## Literature Research
@@ -116,9 +116,9 @@ Reading a paper that has no digest:
 |---|---|
 | Missing SciX token | Link [SciX token settings](https://scixplorer.org/user/settings/token) and name `ADS_API_TOKEN`. Continue local work; direct arXiv identifiers support token-free retrieval. |
 | A search or fetch reports `literature.status` `failed` | The SciX result is still valid. Save the response, repair the cause, and store it with `literature_db.py capture --results <file>`. If storage stays unavailable, return the science and disclose the unfinished storage. |
-| `ingest` rejects a digest | The message names each point to fix; [ingest](references/digest-schema.md#ingest) explains them and when `--accept-warnings` applies. |
+| `ingest` rejects a digest | The message names each structural error to fix; [ingest](references/digest-schema.md#ingest) explains them. |
 | `ingest` reports that the version already has a different digest | A second `full` digest was offered for a version that has one. Add it with `--merge`. Replacing the stored digest needs the user's approval, a `backup`, and `--replace-digest`. |
 | Capture, ingest, or enrich reports conflicting stored digests | Two records hold different readings of one text; reconcile them with [maintenance](references/library-maintenance.md#reconcile-conflicting-digests). |
 | `lookup` reports missing or changed stored objects | Restore a verified backup or fetch the exact source again. |
-| The library has the database schema of an earlier release | This release reads only its own schema and leaves the library untouched. Tell the user; release 3.2.3 converts such a library with `literature_db.py migrate`, and `--library-dir <new directory>` starts a new one. |
+| The library has a database schema from another release | This release reads schema 5 only and leaves other libraries untouched. Tell the user and use `--library-dir <new directory>` to start a fresh library, or update the skill if the database is newer. |
 | FTS5 unavailable | Use `--mode terms` or `--mode phrase`, which match literally: Latin terms from the start of a word; a term in capitals such as `RM` only in capitals and not before another capital letter, so not in `RMS`; and other scripts as substrings. |

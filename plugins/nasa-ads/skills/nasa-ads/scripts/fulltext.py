@@ -24,7 +24,7 @@ from xml.etree import ElementTree
 import ads_api
 
 # Release and external requests
-VERSION            = "3.4.0"
+VERSION            = "3.5.0"
 DEFAULT_MAX_BYTES  = 100 * 1024 * 1024  # largest download per candidate, in bytes
 METADATA_MAX_BYTES = 5 * 1024 * 1024    # largest arXiv or Unpaywall metadata response, in bytes
 DEFAULT_TIMEOUT    = 45.0               # seconds per request

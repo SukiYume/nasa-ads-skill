@@ -138,20 +138,16 @@ class DigestValidationTests(unittest.TestCase):
         cases = [
             (lambda d: d.update(schema_version=1), "schema_version"),
             (lambda d: d["overview"].pop("tldr"), "overview.tldr"),
-            (lambda d: d["overview"].pop("study_types"), "study_types"),
             (lambda d: d["overview"].update(study_types=["opinion"]), "study_types"),
-            (lambda d: d["overview"].update(questions=[]), "question"),
             (lambda d: d["reading"].update(unread_sections=["Appendix A"]), "unread"),
             (lambda d: d["facets"][0].update(sumary="misspelled summary"), "sumary"),
             (lambda d: d["facets"][0].update(findings=[]), "findings"),
             (lambda d: d["facets"][0]["findings"][0].update(locator={}), "locator"),
             (lambda d: d["entities"][0].update(type="repeating FRB"), r"entities\[0\]\.type"),
             (lambda d: d["datasets"][0].pop("type"), r"datasets\[0\]\.type"),
-            (lambda d: d["facets"][1].update(methods=["polarization calibration"]), "digest.methods"),
             (lambda d: d["facets"][0]["findings"][0]["values"][0].pop("status"), "status"),
             (lambda d: d["facets"][0]["findings"][0]["values"][0].update(status="guessed"), "status"),
             (lambda d: d["facets"][0]["findings"][0]["values"][0].update(value=float("nan")), "finite"),
-            (lambda d: d["facets"][0]["findings"][0]["values"][0].update(dataset="GBT archive"), "digest.datasets"),
         ]
         for index, (change, keyword) in enumerate(cases):
             with self.subTest(case=index, keyword=keyword):
@@ -804,22 +800,17 @@ class ArticleTextTests(unittest.TestCase):
         anchors = literature_db.quote_anchors(literature_db.validate_digest(digest), text, sections)
         self.assertEqual(anchors["located"], 1)
 
-    def test_full_reading_must_summarize_every_article_section(self):
+    def test_section_coverage_reports_unsummarized_and_unread_sections(self):
 
         body                          = " ".join(["The fitted model describes the observed burst energies well."] * 30)
         outlook                       = " ".join(["Further monitoring will test the fitted model."] * 8)
         text                          = f"A Study of Bursts\n\nAbstract\nA short abstract.\n\n1 Introduction\n{body}\n\n2 Observations\n{body}\n\n3 Results\nA short section.\n\n4 Outlook\n{outlook}\n\nReferences\n{body}\n"
         digest                        = minimal_digest()
         digest["reading"]["sections"] = [{"heading": "1 Introduction", "gist": "背景。"}, {"heading": "3 Results", "gist": "结果。"}]
-        with self.assertRaisesRegex(literature_db.LiteratureError, "2 Observations"):
-            page_coverage(digest, text)
+        self.assertEqual(page_coverage(digest, text), {"summarized": 2, "unsummarized": ["2 Observations"]})
 
         digest["reading"]["sections"].append({"heading": "2 Observations", "gist": "FAST 的 L 波段观测配置与爆发搜索流程。"})
-        coverage = page_coverage(digest, text)
-        self.assertEqual(coverage, {"summarized": 3, "thin": ["1 Introduction"]})
-        self.assertTrue(any("1 Introduction" in warning["message"] for warning in literature_db.digest_warnings(digest, None, coverage)))
-        digest["reading"]["sections"][0]["gist"] = "综述重复暴的活动性与偏振如何约束辐射模型。"
-        self.assertEqual(page_coverage(digest, text), {"summarized": 3, "thin": []})
+        self.assertEqual(page_coverage(digest, text), {"summarized": 3})
 
         # An HTML outline starts with the title, whose section holds the author list.
         authors                       = " ".join(["A. Author"] * 100)
@@ -827,17 +818,16 @@ class ArticleTextTests(unittest.TestCase):
         plain_page                    = f"A Study of Bursts\n{authors}\n\n1 Introduction\n{body}\n"
         abstract_page                 = f"A Study of Bursts\n{authors}\n\nAbstract\nShort.\n\n1 Introduction\n{body}\n"
         titled                        = ["A Study of Bursts", "1 Introduction"]
-        with self.assertRaisesRegex(literature_db.LiteratureError, "A Study of Bursts"):
-            page_coverage(digest, plain_page, titled)
-        self.assertEqual(page_coverage(digest, plain_page, titled, title="A study of bursts")["summarized"], 1)
-        self.assertEqual(page_coverage(digest, abstract_page, ["A Study of Bursts", "Abstract", "1 Introduction"])["summarized"], 1)
+        self.assertEqual(page_coverage(digest, plain_page, titled), {"summarized": 1, "unsummarized": ["A Study of Bursts"]})
+        self.assertEqual(page_coverage(digest, plain_page, titled, title="A study of bursts"), {"summarized": 1})
+        self.assertEqual(page_coverage(digest, abstract_page, ["A Study of Bursts", "Abstract", "1 Introduction"]), {"summarized": 1})
 
         targeted = minimal_digest()
         targeted.pop("overview")
         targeted["reading"] = {"status": "targeted", "sections": [{"heading": "2 Observations", "gist": "FAST 的 L 波段观测配置与爆发搜索流程。"}], "unread_sections": ["Other sections"]}
         # A body section without a summary is unread also when it is too short for a full reading to summarize, as 4 Outlook
         # is; the few words of 3 Results are left out
-        self.assertEqual(page_coverage(targeted, text), {"summarized": 1, "thin": [], "unread": ["1 Introduction", "4 Outlook"]})
+        self.assertEqual(page_coverage(targeted, text), {"summarized": 1, "unread": ["1 Introduction", "4 Outlook"]})
 
 
 class PassageTests(LibraryTestCase):
@@ -856,8 +846,7 @@ class PassageTests(LibraryTestCase):
     def test_ingest_reports_located_quotes(self):
 
         self.assertEqual(self.result["anchors"], {"quoted": 5, "located": 5, "partial": [], "unlocated": []})
-        self.assertEqual(self.result["section_summaries"], {"summarized": 4, "thin": []})
-        self.assertEqual(self.result["warnings"], [])
+        self.assertEqual(self.result["section_summaries"], {"summarized": 4})
 
     def test_finding_returns_its_paragraph(self):
 
@@ -924,32 +913,27 @@ class PassageTests(LibraryTestCase):
         passage = json.loads(output.getvalue())["passages"][0]
         self.assertIn("rotation measure stays close to zero", passage["text"])
 
-    def test_ingest_stores_a_digest_with_warnings_only_when_accepted(self):
+    def test_ingest_stores_in_one_shot_and_reports_quote_matches(self):
 
         digest                                      = current_digest()
         digest["facets"][0]["findings"][0]["quote"] = "Across seventeen sessions we detected 1076 bursts in total, and the peak rate reached 3900 bursts per hour"
         digest["facets"][1]["findings"][1]["quote"] = "a sentence the paper never wrote"
         digest_path                                 = self.root / "digest.json"
-        digest_path.write_text(json.dumps(in_chinese(digest)), encoding="utf-8")
+        digest_path.write_text(json.dumps(digest), encoding="utf-8")
         manifest_path = self.root / "manifest.json"
         manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
         library = self.root / "second-library"
-        command = ["--library-dir", str(library), "ingest", "--manifest", str(manifest_path), "--digest", str(digest_path)]
-        stderr  = io.StringIO()
-        code    = literature_db.run(command, stdout=io.StringIO(), stderr=stderr)
-        self.assertEqual(code, 2)
-        self.assertIn("circular-polarization.2", stderr.getvalue())
-        self.assertEqual(list((library / "objects").rglob("*")), [])
-
-        output = io.StringIO()
-        code   = literature_db.run([*command, "--accept-warnings"], stdout=output)
+        output  = io.StringIO()
+        code    = literature_db.run(
+            ["--library-dir", str(library), "ingest", "--manifest", str(manifest_path), "--digest", str(digest_path), "--collection", "FRB/Polarization", "--role", "discussion"],
+            stdout=output,
+        )
         self.assertEqual(code, 0)
         report = json.loads(output.getvalue())
         self.assertEqual(report["status"], "ingested")
-        self.assertEqual(len(report["accepted_warnings"]), 1)
-        self.assertIn("circular-polarization.2", report["accepted_warnings"][0])
-        # A quote that matches the text only in part is stored and listed
+        self.assertEqual(report["classification_status"], "complete")
         self.assertEqual(report["partial_quotes"], ["activity-event-rate.1"])
+        self.assertEqual(report["unlocated_quotes"], ["circular-polarization.2"])
         for command in ("findings", "parameters"):
             output = io.StringIO()
             self.assertEqual(literature_db.run(["--library-dir", str(library), command], stdout=output), 0)
@@ -1002,7 +986,7 @@ class CliTests(unittest.TestCase):
             with self.assertRaises(literature_db.LiteratureError):
                 literature_db.validate_digest(template)
 
-    def test_ingest_requires_chinese_digests(self):
+    def test_ingest_accepts_english_and_chinese_digests(self):
 
         with tempfile.TemporaryDirectory() as temporary:
             root   = Path(temporary)
@@ -1010,27 +994,14 @@ class CliTests(unittest.TestCase):
             source.mkdir()
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps(sample_manifest(source)), encoding="utf-8")
-            library                = root / "library"
-            mislabeled             = in_chinese(sample_digest())
-            mislabeled["language"] = "en"
-            cases                  = (
-                ("english",    sample_digest(), "finding activity-event-rate.1"),
-                ("mislabeled", mislabeled,      "digest.language"),
-            )
-            for name, digest, message in cases:
+            for name, digest in (("english", {**sample_digest(), "language": "en"}), ("chinese", in_chinese(sample_digest()))):
+                library     = root / f"library-{name}"
                 digest_path = root / f"{name}.json"
                 digest_path.write_text(json.dumps(digest), encoding="utf-8")
-                stderr = io.StringIO()
-                code   = literature_db.run(["--library-dir", str(library), "ingest", "--manifest", str(manifest_path), "--digest", str(digest_path)], stdout=io.StringIO(), stderr=stderr)
-                self.assertEqual(code, 2)
-                self.assertIn(message, stderr.getvalue())
-
-            chinese_path = root / "chinese.json"
-            chinese_path.write_text(json.dumps(in_chinese(sample_digest())), encoding="utf-8")
-            output = io.StringIO()
-            code   = literature_db.run(["--library-dir", str(library), "ingest", "--manifest", str(manifest_path), "--digest", str(chinese_path), "--accept-warnings"], stdout=output)
-            self.assertEqual(code, 0)
-            self.assertEqual(json.loads(output.getvalue())["status"], "ingested")
+                output = io.StringIO()
+                code   = literature_db.run(["--library-dir", str(library), "ingest", "--manifest", str(manifest_path), "--digest", str(digest_path)], stdout=output)
+                self.assertEqual(code, 0)
+                self.assertEqual(json.loads(output.getvalue())["status"], "ingested")
 
     def test_compact_returns_freed_pages_and_keeps_the_library_intact(self):
 
@@ -1094,7 +1065,7 @@ class CliTests(unittest.TestCase):
             source.mkdir()
             connection, _fts5 = literature_db.connect_library(library)
             try:
-                literature_db.ingest_record(connection, library, sample_manifest(source), literature_db.validate_digest(sample_digest()), merge=False, accept_warnings=True)
+                literature_db.ingest_record(connection, library, sample_manifest(source), literature_db.validate_digest(sample_digest()), merge=False)
             finally:
                 connection.close()
             database = library / "literature.sqlite3"

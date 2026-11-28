@@ -13,7 +13,7 @@ lookup "<identifier-1>" "<identifier-2>"
 
 An identifier is a bibcode, DOI, arXiv ID, or the `citekey` of a findings row; an arXiv suffix such as `v2` selects that exact version. `--topic` is covered when its words occur in a facet's text, findings, quotes, or value names, models, and conditions, among the paper's entities, keywords, datasets, and methods, or in the heading and summary of one section. Each word matches from the start of a word, ignoring case, and a word in capitals, such as `RM`, only in capitals and not before another capital letter, so not in `RMS`.
 
-Digest prose is Chinese, while quotes, value names, symbols, and most keywords keep the article's English wording. Query with the article's English term first, for `--topic`, `search`, `findings`, and `parameters` alike, and try the Chinese term or a synonym such as the symbol (`RM` for `rotation measure`) before concluding that the library lacks something.
+Digest prose follows the user's working language, while quotes, value names, symbols, and most keywords keep the article's English wording. Query with the article's English term first, for `--topic`, `search`, `findings`, and `parameters` alike, and try the prose language or a synonym such as the symbol (`RM` for `rotation measure`) before concluding that the library lacks something.
 
 | Field | Contents |
 |---|---|

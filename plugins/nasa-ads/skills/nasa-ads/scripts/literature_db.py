@@ -25,16 +25,15 @@ sys.modules.setdefault("literature_db", sys.modules[__name__])
 import ads_api, fulltext, library_catalog
 
 # Release and schema versions
-VERSION                 = "3.4.0"
-DATABASE_SCHEMA_VERSION = 4  # PRAGMA user_version of a current database
-DIGEST_SCHEMA_VERSION   = 4  # schema_version of a current digest
+VERSION                 = "3.5.0"
+DATABASE_SCHEMA_VERSION = 5  # PRAGMA user_version of a current database
+DIGEST_SCHEMA_VERSION   = 5  # schema_version of a current digest
 
 # Database connections
 DATABASE_TIMEOUT = 10.0  # seconds a connection waits for another connection's write lock
 
 # Digest structure, vocabularies, and validation messages
 DIGEST_REQUIRED_FIELDS  = ("schema_version", "language", "facets", "reading")
-DIGEST_LANGUAGE         = "zh-CN"  # language of an authored digest's prose
 DIGEST_LIST_FIELDS      = ("keywords", "entities", "datasets", "methods", "global_limitations", "assessment", "data_products")
 DIGEST_FIELDS           = {*DIGEST_REQUIRED_FIELDS, "overview", *DIGEST_LIST_FIELDS}
 READING_STATUSES        = {"full", "targeted", "visual"}
@@ -51,7 +50,6 @@ PARAMETER_FIELDS        = ("name", "value", "range", "status", *VALUE_TEXT_FIELD
 DATA_PRODUCT_TYPES      = {"data", "code", "catalog", "table", "software", "other"}
 GENERIC_SECTION_LABELS  = {"all sections", "complete article", "entire article", "full article", "full paper", "whole article", "全文", "全部章节", "整篇文章", "整篇论文"}  # labels of the whole article, refused where a section is required
 NUMBER_TEXT_PATTERN     = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")  # a number written as a string, accepted as a range bound
-MESSAGE_ID_LIMIT        = 12  # finding ids or fields a digest error or warning names before "and N more"
 
 # Search: the search_documents columns each --scope matches (all matches every column), and the column order of search_documents and search_fts
 SCOPE_COLUMNS  = {"all": (), "metadata": ("title", "authors", "abstract", "identifiers", "entities"), "summary": ("topics", "overview", "facets", "findings", "methods", "limitations"), "fulltext": ("full_text",)}
@@ -82,10 +80,8 @@ HEADING_NUMBER_PATTERN     = re.compile(
 )
 
 # Section summaries
-SUMMARIZED_SECTION_WORDS   = 150  # shortest section, in words, that a full reading summarizes
-UNREAD_SECTION_WORDS       = 30   # shortest section, in words, that a targeted reading lists as unread; a shorter one is a lead-in to its subsections or a link block of the page
-WORDS_PER_SUMMARY_CHAR     = 20   # a summary shorter than one character per this many section words is thin
-MAX_REQUIRED_SUMMARY_CHARS = 200  # a summary of at least this many characters is never thin
+SUMMARIZED_SECTION_WORDS = 150  # shortest section, in words, reported as unsummarized in a full reading
+UNREAD_SECTION_WORDS     = 30   # shortest section, in words, that a targeted reading lists as unread; a shorter one is a lead-in to its subsections or a link block of the page
 # Headings no reading needs to summarize: front matter, abstract, references, footnotes, and acknowledgment, funding,
 # availability, ethics, and author statements
 UNSUMMARIZED_HEADING_RE    = re.compile(
@@ -125,13 +121,7 @@ ROW_INTERNAL_FIELDS   = {"paper_id", "version_id", "artifact_sha256", "content_s
 EVIDENCE_PAPER_FIELDS = ("bibcode", "title", "year", "version_kind", "arxiv_versions", "reading_status")            # paper fields an evidence table lists once per paper
 
 # Database tables; library_catalog.SCHEMA_SQL adds the capture, organization, and citation tables
-# settings belongs to the stored schema 4 and stays in it; the current code neither reads nor writes it
 SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS papers (
     id INTEGER PRIMARY KEY,
     canonical_key TEXT NOT NULL UNIQUE,
@@ -276,11 +266,11 @@ def create_search_index(connection):
     for name, body in FTS_TRIGGERS.items(): connection.execute(f"CREATE TRIGGER IF NOT EXISTS {name} {body}")
 
 
-# Error for a database whose user_version is not DATABASE_SCHEMA_VERSION: an older one points to the release that converts it, a newer one to an update
+# Error for a database whose user_version is not DATABASE_SCHEMA_VERSION
 def unsupported_schema(version):
 
     if version < DATABASE_SCHEMA_VERSION:
-        return LiteratureError(f"Database schema {version} comes from an earlier release. This release reads schema {DATABASE_SCHEMA_VERSION} only and leaves the library unchanged; convert it with release 3.2.3 (literature_db.py migrate) or choose another --library-dir.", 2)
+        return LiteratureError(f"Database schema {version} is older than this release, which reads schema {DATABASE_SCHEMA_VERSION} only and leaves the library unchanged; start a new library with --library-dir.", 2)
 
     return LiteratureError(f"Database schema {version} is newer than this release, which uses schema {DATABASE_SCHEMA_VERSION}; update the skill.", 2)
 
@@ -432,12 +422,6 @@ def require_vocabulary(value, name, vocabulary):
     return text
 
 
-# Check that value names an entry of digest.<layer>, whose casefolded names are names; None skips the check
-def require_reference(value, name, names, layer):
-
-    if names is not None and value.casefold() not in names: raise LiteratureError(f"{name} must name an entry of digest.{layer}.", 2)
-
-
 # Heading, section label, or object name with whitespace collapsed and case folded, for comparing them
 def normalized_label(value):
 
@@ -499,8 +483,7 @@ def range_bound(bound):
 
 
 # Validated values of a finding: a name, a status, a value or a [low, high] range, and optional text fields
-#   datasets, methods : casefolded names that a value's dataset and method must match; None skips the check
-def validate_values(value, name, *, datasets=None, methods=None):
+def validate_values(value, name):
 
     if not isinstance(value, list): raise LiteratureError(f"{name} must be an array.", 2)
     result = []
@@ -526,8 +509,6 @@ def validate_values(value, name, *, datasets=None, methods=None):
             raise LiteratureError(f"{item_name}.value must be finite.", 2)
         validate_optional_string_fields(item, item_name, VALUE_TEXT_FIELDS)
         item["status"] = require_vocabulary(item.get("status"), f"{item_name}.status", VALUE_STATUSES)
-        if "dataset" in item: require_reference(item["dataset"], f"{item_name}.dataset", datasets, "datasets")
-        if "method" in item: require_reference(item["method"], f"{item_name}.method", methods, "methods")
         result.append(item)
 
     return result
@@ -560,11 +541,8 @@ def validate_section_entries(value, name):
 
 
 # Validated stored form of a digest; optional fields left empty are dropped
-#   raw              : the digest as parsed JSON
-#   check_references : check that values and facets name only datasets and methods of this digest; None checks a complete reading only
-# A complete (full or visual) reading carries the overview, study types, and research questions; a targeted reading holds only what it adds,
-# and may name records of the stored digest it extends, so ingest checks its references on the merged digest
-def validate_digest(raw, *, check_references=None):
+#   raw : the digest as parsed JSON
+def validate_digest(raw):
 
     # Top-level fields and schema version
     digest  = require_mapping(raw, "digest")
@@ -580,7 +558,6 @@ def validate_digest(raw, *, check_references=None):
     reading  = require_mapping(digest["reading"], "digest.reading")
     status   = require_vocabulary(reading.get("status"), "digest.reading.status", READING_STATUSES)
     complete = status in {"full", "visual"}
-    if check_references is None: check_references = complete
 
     # Language, overview, and keywords
     digest["language"] = require_string(digest["language"], "digest.language")
@@ -597,18 +574,15 @@ def validate_digest(raw, *, check_references=None):
     overview["questions"] = string_list(overview.get("questions", []), "digest.overview.questions")
     optional_string_list(overview, "study_types", "digest.overview")
     for index, study_type in enumerate(overview.get("study_types", [])): require_vocabulary(study_type, f"digest.overview.study_types[{index}]", STUDY_TYPES)
-    if complete and "study_types" not in overview: raise LiteratureError("digest.overview.study_types must name at least one study type.", 2)
     digest["overview"] = overview
     digest["keywords"] = string_list(digest["keywords"], "digest.keywords")
 
-    # Entities, datasets, and methods; the names of the last two are what values and facets may reference
+    # Entities, datasets, and methods
     digest["entities"] = validate_named_records(digest["entities"], "digest.entities", optional_fields=("type", "description"), list_fields=("aliases",))
     digest["datasets"] = validate_named_records(digest["datasets"], "digest.datasets", optional_fields=("type", "description", "cited_from"), list_fields=("identifiers",), locator=True)
     digest["methods"]  = validate_named_records(digest["methods"], "digest.methods", optional_fields=("description", "cited_from"), list_fields=("assumptions",), locator=True)
     for layer, vocabulary in (("entities", ENTITY_TYPES), ("datasets", DATASET_TYPES)):
         for index, record in enumerate(digest[layer]): require_vocabulary(record.get("type"), f"digest.{layer}[{index}].type", vocabulary)
-    dataset_names = {record["name"].casefold() for record in digest["datasets"]} if check_references else None
-    method_names  = {record["name"].casefold() for record in digest["methods"]} if check_references else None
 
     # Facets and their findings
     facets_raw = digest["facets"]
@@ -627,7 +601,6 @@ def validate_digest(raw, *, check_references=None):
         facet["label"]   = require_string(facet.get("label"), f"{facet_name}.label")
         facet["summary"] = require_string(facet.get("summary"), f"{facet_name}.summary")
         for field in ("aliases", "keywords", "methods"): optional_string_list(facet, field, facet_name)
-        for index, method in enumerate(facet.get("methods", [])): require_reference(method, f"{facet_name}.methods[{index}]", method_names, "methods")
         findings_raw = facet.get("findings")
         if not isinstance(findings_raw, list) or not findings_raw: raise LiteratureError(f"{facet_name}.findings cannot be empty.", 2)
         findings = []
@@ -639,7 +612,7 @@ def validate_digest(raw, *, check_references=None):
             finding["kind"]       = require_vocabulary(finding.get("kind"), f"{finding_name}.kind", FINDING_KINDS)
             finding["confidence"] = require_vocabulary(finding.get("confidence"), f"{finding_name}.confidence", CONFIDENCE_LEVELS)
             finding["locator"]    = validate_locator(finding.get("locator"), f"{finding_name}.locator")
-            values                = validate_values(finding.get("values", []), f"{finding_name}.values", datasets=dataset_names, methods=method_names)
+            values                = validate_values(finding.get("values", []), f"{finding_name}.values")
             if values:
                 finding["values"] = values
             else:
@@ -669,7 +642,6 @@ def validate_digest(raw, *, check_references=None):
     validate_optional_string_fields(reading, "digest.reading", ("notes",))
     if status == "visual" and not reading.get("visual_page_ranges"): raise LiteratureError("digest.reading.visual_page_ranges cannot be empty for visual reading.", 2)
     if complete and reading.get("unread_sections"): raise LiteratureError("A complete full or visual digest cannot list unread sections.", 2)
-    if complete and not overview["questions"]: raise LiteratureError("A complete full or visual digest requires at least one research question.", 2)
     digest["reading"] = reading
 
     return digest
@@ -688,41 +660,10 @@ def iter_findings(digest):
         for index, finding in enumerate(facet.get("findings", [])): yield finding_id(facet["key"], index), facet, finding
 
 
-# ids joined with commas for a message: the first limit of them, then how many more there are
-def listed_ids(ids, limit=MESSAGE_ID_LIMIT):
-
-    shown = ", ".join(ids[:limit])
-
-    return shown + (f", and {len(ids) - limit} more" if len(ids) > limit else "")
-
-
 # Whether value contains a CJK ideograph
 def contains_cjk(value):
 
     return bool(re.search(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]", value))
-
-
-# Rules for a newly authored digest beyond the structure of a stored one: it declares DIGEST_LANGUAGE and writes each prose
-# field in Chinese, so the library reads in one language, and gives each read section a gist, so the stored record can
-# stand in for those sections in later work
-def require_authored_digest(digest):
-
-    # Language of the prose fields
-    if digest["language"] != DIGEST_LANGUAGE:
-        raise LiteratureError(f"digest.language must be {DIGEST_LANGUAGE}; write the prose fields in Chinese and keep quotes, names, symbols, and units as the article prints them.", 2)
-    prose  = [(f"overview.{field}", digest["overview"].get(field, "")) for field in ("tldr", "summary")]
-    prose += [(f"overview.questions[{index}]", question) for index, question in enumerate(digest["overview"].get("questions", []))]
-    for layer in ("datasets", "methods"): prose += [(f"{layer}[{index}].description", record.get("description", "")) for index, record in enumerate(digest[layer])]
-    for index, facet in enumerate(digest["facets"]): prose.append((f"facets[{index}].summary", facet["summary"]))
-    prose += [(f"finding {identifier}", finding["statement"]) for identifier, _facet, finding in iter_findings(digest)]
-    prose += [(f"reading.sections[{index}].gist", section.get("gist", "")) for index, section in enumerate(digest["reading"]["sections"])]
-    for field in ("global_limitations", "assessment"): prose += [(f"{field}[{index}]", text) for index, text in enumerate(digest[field])]
-    foreign = [path for path, text in prose if text and not contains_cjk(text)]
-    if foreign: raise LiteratureError("Write these digest fields in Chinese: " + listed_ids(foreign) + ".", 2)
-
-    # A gist for every read section
-    missing = [section["heading"] for section in digest["reading"]["sections"] if not section.get("gist")]
-    if missing: raise LiteratureError("Summarize each read section in its gist, whatever the current question needs: " + listed_ids(missing) + ".", 2)
 
 
 # Skeleton of a current digest for the template command; validation drops the optional fields left blank
@@ -730,7 +671,7 @@ def digest_template():
 
     return {
         "schema_version"     : DIGEST_SCHEMA_VERSION,
-        "language"           : DIGEST_LANGUAGE,
+        "language"           : "zh-CN",
         "overview"           : {"tldr": "", "summary": "", "questions": [""], "study_types": ["observational"]},
         "keywords"           : [],
         "entities"           : [{"name": "", "type": "source", "aliases": []}],
@@ -913,14 +854,10 @@ def summaries_by_section(digest, sections):
     return summaries
 
 
-# Check the digest's section gists against the article's own sections
+# Compare the digest's section gists against the article's own sections
 #   sections : the article_sections of the text
 #   title    : article title, whose heading never needs a summary
-#   return   : summarized (sections with a gist), thin (headings whose gist is short for the section), and for a targeted reading unread
-# The sections a reading covers leave out the front matter before the abstract, the title, and the headings
-# UNSUMMARIZED_HEADING_RE names. A full reading summarizes each of the others that has at least SUMMARIZED_SECTION_WORDS
-# words, and leaving one out raises LiteratureError; a targeted reading lists as unread each one without a gist that has
-# at least UNREAD_SECTION_WORDS words
+#   return   : summarized (sections with a gist), unsummarized (for a full reading, body sections >= SUMMARIZED_SECTION_WORDS without a gist), and unread (for a targeted reading, body sections >= UNREAD_SECTION_WORDS without a gist)
 def section_coverage(digest, text, sections, *, title=None):
 
     summaries    = summaries_by_section(digest, sections)
@@ -928,41 +865,19 @@ def section_coverage(digest, text, sections, *, title=None):
     names        = [heading_title(section["heading"]) for section in sections]
     body_start   = sections[names.index("abstract")]["start"] if "abstract" in names else 0
     title_key    = fulltext.heading_key(title or "")
-    unsummarized = []  # sections a full reading must summarize
-    unread       = []  # sections a targeted reading has not covered
-    thin         = []
+    unsummarized = []
+    unread       = []
     for section, name in zip(sections, names):
-        words   = fulltext.count_words(text[section["start"] : section["end"]])
-        summary = summaries.get(section["start"])
-        if summary is None:
-            if UNSUMMARIZED_HEADING_RE.fullmatch(name) or section["start"] < body_start or fulltext.heading_key(section["heading"]) == title_key: continue
-            if words >= SUMMARIZED_SECTION_WORDS: unsummarized.append(section["heading"])
-            if words >= UNREAD_SECTION_WORDS: unread.append(section["heading"])
-        elif len(summary) < min(MAX_REQUIRED_SUMMARY_CHARS, words // WORDS_PER_SUMMARY_CHAR):
-            thin.append(section["heading"])
-    if status == "full" and unsummarized:
-        raise LiteratureError("A full reading summarizes every section of the article. Add these sections under their printed headings, each with its gist: " + listed_ids(unsummarized, len(unsummarized)) + ".", 2)
-    coverage = {"summarized": len(summaries), "thin": thin}
+        if summaries.get(section["start"]) is not None: continue
+        if UNSUMMARIZED_HEADING_RE.fullmatch(name) or section["start"] < body_start or fulltext.heading_key(section["heading"]) == title_key: continue
+        words = fulltext.count_words(text[section["start"] : section["end"]])
+        if words >= SUMMARIZED_SECTION_WORDS: unsummarized.append(section["heading"])
+        if words >= UNREAD_SECTION_WORDS: unread.append(section["heading"])
+    coverage = {"summarized": len(summaries)}
+    if status == "full" and unsummarized: coverage["unsummarized"] = unsummarized
     if status == "targeted": coverage["unread"] = unread
 
     return coverage
-
-
-# Warnings for unquoted findings of a full reading, quotes not found in the text, and thin section gists; the reader fixes
-# each one or confirms it is a false positive
-#   anchors, coverage : the quote_anchors and section_coverage results, both None for a version without extracted text
-def digest_warnings(digest, anchors, coverage):
-
-    warnings = []
-    unquoted = [identifier for identifier, _facet, finding in iter_findings(digest) if not finding.get("quote")]
-    if digest["reading"]["status"] == "full" and unquoted:
-        warnings.append({"path": "facets", "message": f"Add a short verbatim quote to {listed_ids(unquoted)} so passage can return the paragraph that states each result."})
-    if anchors and anchors["unlocated"]:
-        warnings.append({"path": "facets", "message": f"Quotes for {listed_ids(anchors['unlocated'])} do not occur in the article text; copy each one verbatim from the prepared text."})
-    if coverage and coverage["thin"]:
-        warnings.append({"path": "reading.sections", "message": f"The summaries of {listed_ids(coverage['thin'])} are short for those sections; state what each section says, in proportion to its length."})
-
-    return warnings
 
 
 # Union of two string lists in first-seen order, deduplicated as ordered_unique_casefolded_strings does
@@ -1061,7 +976,7 @@ def merge_digests(current, incoming):
     new_notes = new_reading.get("notes", "")
     if new_notes and new_notes not in reading.get("notes", ""): reading["notes"] = "\n".join(part for part in (reading.get("notes", ""), new_notes) if part)
 
-    return validate_digest(merged, check_references=True)
+    return validate_digest(merged)
 
 
 # Casefolded comparison form of a bibcode, DOI, or arXiv ID (kind bibcode, doi, or arxiv) that is not blank; an arXiv ID
@@ -1701,10 +1616,9 @@ def prepare_ingest_digest(connection, paper_ids, version_kind, content_sha256, d
             readings[key] = row
     stored = readings.get((version_kind, content_sha256))
 
-    # A first digest stands alone: a targeted one must resolve its own references, which validation checked for a complete one
-    if stored is None:
-        if not (digest["overview"].get("tldr") and digest["overview"].get("summary")): raise LiteratureError("The first digest of an article version needs overview.tldr and overview.summary.", 2)
-        if digest["reading"]["status"] == "targeted": validate_digest(digest, check_references=True)
+    # A first digest needs overview.tldr and overview.summary
+    if stored is None and not (digest["overview"].get("tldr") and digest["overview"].get("summary")):
+        raise LiteratureError("The first digest of an article version needs overview.tldr and overview.summary.", 2)
 
     # Replacement of a stored digest, a merge into it, or an identical repeat
     if replace_digest:
@@ -1721,17 +1635,17 @@ def prepare_ingest_digest(connection, paper_ids, version_kind, content_sha256, d
 
 
 # Check a digest against its article and the stored readings, then store the objects, paper, version, and digest; returns the report
-#   digest                : a digest validate_digest returned
-#   merge, replace_digest : how the digest joins a stored digest of the same version, as in prepare_ingest_digest
-#   accept_warnings       : store the digest although digest_warnings reports warnings, which otherwise raise LiteratureError
-def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_digest=False, accept_warnings=False):
+#   digest                  : a digest validate_digest returned
+#   merge, replace_digest   : how the digest joins a stored digest of the same version, as in prepare_ingest_digest
+#   collections, roles, note: optional organization applied in the same transaction
+def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_digest=False, collections=(), roles=(), note=""):
 
     # 1. Check the manifest and its files before anything is copied
     aliases      = validate_paper_metadata(manifest)
     checked      = validate_ingest_manifest(manifest, digest)
     version_kind = manifest_version_kind(manifest)
 
-    # 2. Compute quote matches before comparing or merging the incoming digest with a stored reading
+    # 2. Compute quote matches and section coverage before comparing or merging the incoming digest with a stored reading
     sections     = []
     coverage     = None
     article_text = checked["text"]
@@ -1744,10 +1658,6 @@ def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_d
     if manifest["status"] == "needs_visual_reading":
         if to_store["reading"]["status"] != "visual": raise LiteratureError("A needs_visual_reading manifest requires visual reading coverage; a targeted digest adds to a stored visual digest.", 2)
         validate_visual_coverage(manifest["selected"], to_store)
-
-    warnings = digest_warnings(digest, anchors, coverage)
-    if warnings and not accept_warnings:
-        raise LiteratureError("The digest was not stored. Fix each point below, or pass --accept-warnings when the remaining ones are false positives:\n" + "\n".join(f"- {warning['message']}" for warning in warnings), 2)
 
     # 3. Copy the objects, then merge identities and store the paper, version, digest, and search documents in one transaction
     stored = store_objects(library_dir, manifest, checked)
@@ -1762,7 +1672,7 @@ def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_d
         version_id, version_created               = upsert_version(connection, paper_id, manifest, stored)
         digest_id, digest_changed, digest_created = insert_digest(connection, version_id, digest)
         reindex_paper_documents(connection, paper_id)
-        library_catalog.annotate_paper(connection, paper_id, tags=digest["keywords"])
+        library_catalog.annotate_paper(connection, paper_id, collections=collections, tags=digest["keywords"], roles=roles, note=note)
         connection.commit()
     except Exception:
         connection.rollback()
@@ -1785,7 +1695,6 @@ def ingest_record(connection, library_dir, manifest, digest, *, merge, replace_d
         "facets": [facet["key"] for facet in digest["facets"]],
         **({"anchors": anchors} if anchors is not None else {}),
         **({"section_summaries": coverage} if coverage is not None else {}),
-        "warnings"              : warnings,
         "classification_status" : "complete" if library_catalog.paper_organization(connection, paper_id)["collections"] else "pending",
     }
 
@@ -2605,7 +2514,7 @@ def evidence_table(connection, unit, *, query="", identifiers=(), entity=None, k
                     "kind"           : finding["kind"],
                     "confidence"     : finding["confidence"],
                     "locator"        : finding["locator"],
-                    "quote_match"    : finding["quote_match"],
+                    "quote_match"    : finding.get("quote_match", "unchecked"),
                     "cited_from"     : finding.get("cited_from"),
                     "compared_with"  : finding.get("compared_with", []),
                 }
@@ -3130,8 +3039,7 @@ def lookup_output(result):
     return {"results": rows}
 
 
-# Ingest report for output: what was stored, the findings whose quote matched the article text only in part, and what the
-# paper still needs
+# Ingest report for output: what was stored, any unlocated or partial quotes, any unsummarized sections of a full reading, and what the paper still needs
 def ingest_output(report):
 
     return trimmed(
@@ -3141,9 +3049,10 @@ def ingest_output(report):
             "title"                 : report["title"],
             "reading_status"        : report["reading_status"],
             "unread_sections"       : report.get("unread_sections"),
+            "unsummarized_sections" : report.get("section_summaries", {}).get("unsummarized"),
             "manifest_path"         : report["object_paths"]["manifest"],
-            "accepted_warnings"     : [item["message"] for item in report["warnings"]],
             "partial_quotes"        : report.get("anchors", {}).get("partial"),
+            "unlocated_quotes"      : report.get("anchors", {}).get("unlocated"),
             "classification_status" : report["classification_status"],
         }
     )
@@ -3192,7 +3101,9 @@ def build_parser():
     ingest.add_argument("--manifest", required=True, help="fulltext.py manifest JSON")
     ingest.add_argument("--digest", required=True, help="digest JSON path or - for stdin")
     ingest.add_argument("--identifier", help="select one input when --manifest contains a multi-result wrapper")
-    ingest.add_argument("--accept-warnings", action="store_true", help="store the digest although the check reports warnings")
+    ingest.add_argument("--collection", action="append", default=[], help="topic collection path to assign on ingest; repeat for several")
+    ingest.add_argument("--role", action="append", choices=ads_api.WRITING_ROLES, default=[], help="manuscript writing role to assign on ingest; repeat for several")
+    ingest.add_argument("--note", help="optional note to attach on ingest")
     update_mode = ingest.add_mutually_exclusive_group()
     update_mode.add_argument("--merge", action="store_true", help="merge the incoming evidence into the stored digest in place")
     update_mode.add_argument("--replace-digest", action="store_true", help="replace the stored digest in place with a complete full or whole-document visual digest")
@@ -3304,8 +3215,7 @@ def execute(args, *, environ, stdin, stdout):
         if args.command == "ingest":
             manifest = select_manifest_result(load_json(args.manifest, stdin), args.identifier)
             digest   = validate_digest(load_json(args.digest, stdin))
-            require_authored_digest(digest)
-            result = ingest_output(ingest_record(connection, library_dir, manifest, digest, merge=args.merge, replace_digest=args.replace_digest, accept_warnings=args.accept_warnings))
+            result   = ingest_output(ingest_record(connection, library_dir, manifest, digest, merge=args.merge, replace_digest=args.replace_digest, collections=args.collection, roles=args.role, note=args.note or ""))
         elif args.command == "enrich":
             manifest = select_manifest_result(load_json(args.manifest, stdin), args.identifier)
             result   = enrich_paper_metadata(connection, manifest)

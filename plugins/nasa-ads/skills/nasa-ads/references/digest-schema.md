@@ -20,7 +20,7 @@ The stored article keeps the full wording and all remaining detail, and [`passag
 
 Three kinds of content stay apart: the article's own content, traced to where the article states it; content the article takes from other work, marked with `cited_from`, with `compared_with` for the works a result is set against; and the reader's own evaluation, kept in `assessment`.
 
-Digests are written in Chinese: `language` is `zh-CN` and the prose fields are Chinese. Quotes stay verbatim, and names, symbols, units, and the article's technical terms stay as printed.
+Write digest prose in the user's working language (default `zh-CN`), keeping quotes verbatim and keeping object names, symbols, units, and technical terms as the article prints them.
 
 ## Fields
 
@@ -42,7 +42,7 @@ Digests are written in Chinese: `language` is `zh-CN` and the prose fields are C
 | `data_products` | Released tables, catalogs, data, and code: `name`, `type` (`data`, `code`, `catalog`, `table`, `software`, or `other`), `url`, `availability`, `locator` |
 | `reading` | The coverage of this reading, described under [Reading coverage](#reading-coverage) |
 
-A `locator` names at least one of `section`, `page`, `figure`, `table`, `equation`, `appendix`, and `paragraph`, using the article's own labels. Values and facets refer to datasets and methods by `name`.
+A `locator` names at least one of `section`, `page`, `figure`, `table`, `equation`, `appendix`, and `paragraph`, using the article's own labels. Values and facets may name datasets and methods directly without duplicating them in top-level `datasets` or `methods`.
 
 ## Findings
 
@@ -108,21 +108,23 @@ The title block, abstract, reference list, footnotes, and acknowledgment, fundin
 ## Ingest
 
 ```bash
-python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<digest.json>"
+python3 "<skill-dir>/scripts/literature_db.py" ingest \
+  --manifest "<manifest_path>" \
+  --digest "<digest.json>" \
+  --collection "<topic path>"
 ```
 
-`ingest` checks the digest against the prepared article and stores both. It stores nothing and names what to fix when the digest has:
+`--collection` (repeatable), `--role`, and `--note` are optional and classify the paper in the same transaction.
 
-- a structural error, or prose outside Chinese;
-- a section in `reading.sections` without a summary;
-- for a `full` reading, a substantial article section without an entry;
-- for a `full` reading, a finding without a quote;
-- a quote that does not occur in the article text;
-- a summary that is short for the length of its section.
+`ingest` validates the digest structure, checks the manifest and file hashes, computes `quote_match` for every finding against the prepared article text, and stores both in one shot. Structural errors (unknown keys, missing required fields, invalid vocabularies, bad ranges, or incomplete visual page coverage for scans) reject the digest and name what to fix.
 
-Fix the named points and run the command again. An exact quote preserves comparison signs and complete numbers, including scientific notation at either end of the quote. The matcher tolerates extraction differences in spacing, word hyphenation, and ligatures. For a quote that is not found, first replace it with a sentence of the prepared text that states the same result. The points about quotes and summary length are judged by rule, so once every other point is fixed, `--accept-warnings` stores the digest with the ones that are false positives, such as a quote whose only source is a caption that the text extraction dropped. `passage --finding` then locates that finding through its locator.
+An exact quote preserves comparison signs and complete numbers, including scientific notation at either end of the quote; the matcher tolerates extraction differences in spacing, word hyphenation, and ligatures. Non-structural findings are reported without blocking storage:
 
-The report gives the stored `reading_status`, the `unread_sections` of a `targeted` digest, the durable `manifest_path`, and `classification_status`; assign a topic with `annotate` while it is `pending`. `partial_quotes` lists the findings whose quote matched the text only in part; compare their numbers with the paragraph `passage --finding` returns. A scan is read whole: the first digest of a `needs_visual_reading` manifest is a `visual` one whose page ranges cover every page. An `abstract_only` manifest cannot be ingested.
+- `partial_quotes` and `unlocated_quotes` list findings whose quote matched only in part or did not occur in the extracted text; verify their numbers with `passage --finding` before citing.
+- `unsummarized_sections` lists body sections of at least 150 words without a gist in a `full` digest; `unread_sections` lists body sections of at least 30 words without a gist in a `targeted` digest.
+- `manifest_path` gives the durable stored manifest, and `classification_status` is `complete` when `--collection` was supplied or the paper already has a topic, and `pending` otherwise.
+
+A scan is read whole: the first digest of a `needs_visual_reading` manifest is a `visual` one whose page ranges cover every page. An `abstract_only` manifest cannot be ingested.
 
 ## Extend a Stored Digest
 

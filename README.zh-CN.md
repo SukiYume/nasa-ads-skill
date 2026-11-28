@@ -7,7 +7,7 @@
 文献综述 · 写作证据 · 本地 Web · BibTeX
 
 [![SciX](https://img.shields.io/badge/Literature-SciX-0B3D91)](https://scixplorer.org/)
-[![Version](https://img.shields.io/badge/version-3.4.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-3.5.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
 [![Local Web](https://img.shields.io/badge/Library-Local%20Web-167D8D)](#打开-web-文献库)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
@@ -255,7 +255,7 @@ python "$nasaAdsSkill/scripts/adslib.py" --version
 python "$nasaAdsSkill/scripts/ads_api.py" --no-store search --query 'bibcode:2016PhRvL.116f1102A' --fields 'bibcode,title,year' --rows 1
 ```
 
-四个版本号都应为 `3.4.0`，检索结果应包含 `2016PhRvL.116f1102A`。如果 Windows 上以 `py -3` 注册 Python，请改用 `py -3`。`--no-store` 让测试结果不进入你的文献库。
+四个版本号都应为 `3.5.0`，检索结果应包含 `2016PhRvL.116f1102A`。如果 Windows 上以 `py -3` 注册 Python，请改用 `py -3`。`--no-store` 让测试结果不进入你的文献库。
 
 <details>
 <summary><strong>全文与文献库检查</strong></summary>
@@ -345,7 +345,7 @@ Claude Code 还提供斜杠命令：
 - **阅读评估**：读者对结论稳健性和注意事项的评价，与文章本身的陈述分开存放。
 - **数据产品**：公开的数据、代码和表格。
 
-阅读记录统一用中文书写，整个文献库只用一种语言；原文摘句、天体名称、符号和单位保持文章中的写法，英文检索词照样能匹配。观测日志、长表格和完整的原文表述保留在已存原文中，问题需要时，Agent 会直接打开对应的段落或章节。
+阅读记录按你的工作语言书写（默认中文）；原文摘句、天体名称、符号和单位保持文章中的写法，英文检索词照样能匹配。观测日志、长表格和完整的原文表述保留在已存原文中，问题需要时，Agent 会直接打开对应的段落或章节。
 
 ### 主题、用途与笔记
 
@@ -569,7 +569,7 @@ Gemini CLI：在任一 shell 中执行 `git -C "$HOME/.gemini/nasa-ads-skill" pu
 | Agent 提示同一篇文章有两份不同的阅读 | 同一份正文曾保存在两条文献记录下（例如 SciX 尚未关联的 arXiv 记录和期刊记录），并各读了一遍。数据不会丢失；请 Agent 统一两份阅读，之后两条记录会合并为一条 |
 | 全文无法获取 | 回答会使用现有题录或摘要，并说明缺口；你可以通过自己的访问权限下载文章，把文件路径交给 Agent 完整阅读 |
 | 本地检索找不到预期的内容 | 选择包含它的范围：题录对应标题和摘要，总结对应 Agent 的阅读记录，全文对应已存文章。中文词语按子串匹配 |
-| Agent 提示文献库来自较早版本 | 当前版本只读自己的文献库格式，不会改动旧库。可以用 3.2.3 版本转换一次（`literature_db.py migrate`），或者换一个目录新建文献库 |
+| Agent 提示文献库来自其他版本 | 当前版本只读 schema 5 且不会改动其他库。用 `--library-dir <新目录>` 新建文献库，若数据库版本更新请升级本 skill |
 
 ## 隐私与延伸阅读
 

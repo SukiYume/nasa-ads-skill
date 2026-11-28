@@ -42,10 +42,9 @@ PAPER = {
 MANIFEST_TEXT = "This full article contains a unique micropulse avalanche discussion.\nIt also reports waiting times, spectral bandwidth, and polarization."
 
 
-# Complete schema 4 reading of the sample paper with two facets
+# Complete schema 5 reading of the sample paper with two facets
 #   facets : facets in place of the default activity and polarization facets
-#   return : the digest; facet methods missing from digest.methods are added there and values get status measured,
-#            because validation requires both
+#   return : the digest; values get default status measured
 def sample_digest(*, facets=None):
 
     default_facets = [
@@ -287,10 +286,10 @@ class LibraryTestCase(unittest.TestCase):
         self.connection, self.fts5 = literature_db.connect_library(self.library)
         self.addCleanup(lambda: self.connection.close())  # A test may reopen the library as self.connection
 
-    # Ingest manifest and digest (defaults: sample_manifest in self.source and sample_digest), accepting digest warnings
-    def ingest(self, manifest=None, digest=None, *, merge=False, replace_digest=False):
+    # Ingest manifest and digest (defaults: sample_manifest in self.source and sample_digest)
+    def ingest(self, manifest=None, digest=None, *, merge=False, replace_digest=False, collections=(), roles=(), note=""):
 
-        return literature_db.ingest_record(self.connection, self.library, manifest or sample_manifest(self.source), literature_db.validate_digest(digest or sample_digest()), merge=merge, replace_digest=replace_digest, accept_warnings=True)
+        return literature_db.ingest_record(self.connection, self.library, manifest or sample_manifest(self.source), literature_db.validate_digest(digest or sample_digest()), merge=merge, replace_digest=replace_digest, collections=collections, roles=roles, note=note)
 
     # Look up identifier (default: the sample paper)
     #   topics         : topics the stored reading must cover

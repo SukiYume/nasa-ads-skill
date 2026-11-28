@@ -7,7 +7,7 @@
 Literature reviews · Manuscript evidence · Local Web · BibTeX
 
 [![SciX](https://img.shields.io/badge/Literature-SciX-0B3D91)](https://scixplorer.org/)
-[![Version](https://img.shields.io/badge/version-3.4.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-3.5.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
 [![Local Web](https://img.shields.io/badge/Library-Local%20Web-167D8D)](#open-the-web-library)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
@@ -255,7 +255,7 @@ python "$nasaAdsSkill/scripts/adslib.py" --version
 python "$nasaAdsSkill/scripts/ads_api.py" --no-store search --query 'bibcode:2016PhRvL.116f1102A' --fields 'bibcode,title,year' --rows 1
 ```
 
-All four versions should read `3.4.0`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
+All four versions should read `3.5.0`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
 
 <details>
 <summary><strong>Full-text and library checks</strong></summary>
@@ -345,7 +345,7 @@ A reading is layered, so a later question reads only as deep as it needs:
 - **Assessment**: the reader's own evaluation of robustness and caveats, kept apart from what the paper states.
 - **Data products**: released data, code, and tables.
 
-Readings are written in Chinese, so the whole library reads in one language; quotes, object names, symbols, and units stay as the article prints them, and English search terms still match. Observation logs, long tables, and the full wording stay in the saved article, where the agent reopens the exact paragraph or section when a question needs them.
+Readings are written in your working language, while quotes, object names, symbols, and units stay as the article prints them so English search terms always match. Observation logs, long tables, and the full wording stay in the saved article, where the agent reopens the exact paragraph or section when a question needs them.
 
 ### Topics, Roles, and Notes
 
@@ -569,7 +569,7 @@ After a plugin update, run `adslib.py install` from the new plugin folder; then 
 | The agent reports two different readings of one article | One article text was saved under two library entries, such as its arXiv record and its journal record before SciX linked them, and read once under each. Nothing is lost; ask the agent to reconcile them, and the two entries become one |
 | Full text is unavailable | The answer uses the available metadata or abstract and reports the gap; download the article through your own access and give the agent its file path to have it read in full |
 | A local search misses text you expect | Pick the scope that holds it: metadata for titles and abstracts, summaries for the agent's readings, or full text for the saved article. Chinese terms match as substrings |
-| The agent reports that the library comes from an earlier release | This release reads only its own library format and leaves the old library untouched. Convert it once with release 3.2.3 (`literature_db.py migrate`), or start a new library in another folder |
+| The agent reports that the library comes from another release | This release reads schema 5 only and leaves other libraries untouched. Start a fresh library with `--library-dir <new folder>`, or update the skill if the database is newer |
 
 ## Privacy and Further Reading
 
