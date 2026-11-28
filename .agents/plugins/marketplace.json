@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "nasa-ads",
-      "description": "Search SciX (formerly NASA ADS), read each paper in full once, and silently build a classified literature library of whole-article digests: one-line and paragraph summaries, a summary of every section, and citable findings with key values, locators, and verbatim anchors. Later work starts from the stored record, rereads only the exact paragraph behind a citation, browses with adslib, and exports citations.",
+      "description": "Search SciX (formerly NASA ADS) and silently build a classified literature library: search results are stored as they are returned, and what is read of a paper is saved as a digest with one-line and paragraph summaries, a summary of each section read, and citable findings with key values, locators, and verbatim anchors. Later work starts from the stored record without downloading or rereading the paper, browses with adslib, and exports citations.",
       "source": {
         "source": "local",
         "path": "./plugins/nasa-ads"

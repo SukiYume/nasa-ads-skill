@@ -1,22 +1,22 @@
 # Article Digest and Ingest
 
-Contents: [What a digest retains](#what-a-digest-retains) · [Fields](#fields) · [Findings](#findings) · [Values](#values) · [Reading coverage](#reading-coverage) · [Validation and ingest](#validation-and-ingest)
+Contents: [What a digest retains](#what-a-digest-retains) · [Fields](#fields) · [Findings](#findings) · [Values](#values) · [Reading coverage](#reading-coverage) · [Ingest](#ingest) · [Extend a stored digest](#extend-a-stored-digest) · [Replace a stored digest](#replace-a-stored-digest)
 
-Load this reference when an investigated article version needs a new digest, a targeted merge, validation, ingest, or an approved replacement. Under the no-write opt-out in [Core Invariants](../SKILL.md#core-invariants), keep the same reading coverage and evidence traceability in the answer and skip ingest.
+Load this reference to write the digest of an article that was just read, to add a later reading to a stored digest, or to replace one. Under the no-write opt-out in [Core Invariants](../SKILL.md#core-invariants), keep the same evidence traceability in the answer and skip ingest.
 
 ## What a Digest Retains
 
-A digest is the reusable record of one complete reading of one exact article version. Its layers let later work stop at the depth a task needs:
+A digest is the reusable record of what was read of one exact article version. Later readings of the same version add to it. Its layers let later work stop at the depth a task needs:
 
 | Layer | Fields | Answers |
 |---|---|---|
 | 1 | `overview.tldr` | Whether the paper matters for a question, in one sentence |
 | 2 | `overview.summary`, `questions`, `study_types` | What the paper did and found, in one paragraph |
-| 3 | `reading.sections`, each with its summary in `gist` | What every section says; also the map for later passage reads |
+| 3 | `reading.sections`, each with its summary in `gist` | What each section that was read says; also the map for later passage reads |
 | 4 | `facets` → `findings` → `values` | What a manuscript can cite, each with a locator and a verbatim quote |
 | Context | `entities`, `datasets`, `methods`, `global_limitations`, `assessment`, `data_products` | The objects, data, procedures, and caveats that bound the results |
 
-The stored article keeps the full wording and all remaining detail, and [`passage`](literature-memory.md#read-stored-passages) returns the paragraph behind a finding, one section, or the paragraphs matching a term.
+The stored article keeps the full wording and all remaining detail, and [`passage`](stored-evidence.md#read-stored-passages) returns the paragraph behind a finding, one section, or the paragraphs matching a term.
 
 Three kinds of content stay apart: the article's own content, traced to where the article states it; content the article takes from other work, marked with `cited_from`, with `compared_with` for the works a result is set against; and the reader's own evaluation, kept in `assessment`.
 
@@ -24,7 +24,7 @@ Digests are written in Chinese: `language` is `zh-CN` and the prose fields are C
 
 ## Fields
 
-`literature_db.py template` prints the skeleton. `schema_version`, `language`, `facets`, and `reading` are required, with `overview` for `full` and `visual` readings. The other lists may be empty, and unknown keys are rejected.
+`literature_db.py template` prints the skeleton with the current `schema_version`; write the digest to a temporary JSON file outside the library. `schema_version`, `language`, `facets`, and `reading` are required, and so are `statement`, `kind`, `confidence`, and `locator` in each finding. The first digest of an article version also needs `overview.tldr` and `overview.summary`; for a partial reading, write them from the abstract and the sections read. The other lists may be empty, and unknown keys are rejected.
 
 | Field | Contents |
 |---|---|
@@ -71,7 +71,7 @@ A finding is one result that a manuscript sentence would cite. Derive facets and
 | `method` | A methodological fact that conditions results |
 | `limitation` | A caveat the authors state |
 
-The quote anchors [`passage`](literature-memory.md#read-stored-passages), which finds it in the stored text regardless of case, spacing, hyphenation, and punctuation. A scan read visually can leave quotes empty and rely on page locators. Each finding is referenced as `<facet key>.<position>`, and merges append findings so earlier references stay valid.
+The quote anchors [`passage`](stored-evidence.md#read-stored-passages), which finds it in the stored text regardless of case, spacing, hyphenation, and punctuation. A scan read visually can leave quotes empty and rely on page locators. Each finding is referenced as `<facet key>.<position>`, and merges append findings so earlier references stay valid.
 
 ## Values
 
@@ -90,38 +90,58 @@ A long table becomes one finding with counts and ranges, and the table is listed
 
 ## Reading Coverage
 
-`reading.status` is `full` when every body section and appendix was read and summarized, `visual` when every page of a scan was inspected and listed in `visual_page_ranges`, and `targeted` when complete sections were read for a version that already has a complete digest, with `unread_sections` describing the rest.
+`reading.status` states how much of the article this digest covers:
+
+| Status | Coverage |
+|---|---|
+| `full` | Every body section and appendix was read and has an entry in `reading.sections` |
+| `targeted` | The complete sections listed in `reading.sections` were read, of an article with prepared text; `ingest` records the remaining headings in `unread_sections` |
+| `visual` | Every page of a scan was inspected and listed in `visual_page_ranges` |
 
 `reading.sections` holds one entry for each body section, subsection, and appendix read, in article order:
 
-- `heading`: the article heading as printed, with its number, so `passage --section` can find it.
+- `heading`: the article heading as printed, with its number, so `passage --section` can find it. Use the headings of the fetch result's `sections`.
 - `gist`: the summary of that section, written so it can stand in for the section when a later question touches it. State what the section says in its own terms, keep the names and numbers it turns on, and let the length follow the section, from one sentence to a short paragraph.
 
 The title block, abstract, reference list, and acknowledgment, funding, and author statements need no entry. `reading.notes` records which version was read and how it was retrieved.
 
-## Validation and Ingest
+## Ingest
 
 ```bash
-python3 "<skill-dir>/scripts/literature_db.py" validate-digest "<digest.json>" --text "<manifest_path>"
-python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest.json>" --digest "<digest.json>"
+python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<digest.json>"
 ```
 
-Both commands reject a digest with a structural error, prose outside Chinese, a listed section without a summary, or, for a `full` reading, a substantial article section left without an entry. The error names what to fix. `--text` takes the fetch manifest, or `selected.text_path` for the text alone, and checks the digest against the prepared article as ingest does.
+`ingest` checks the digest against the prepared article and stores both. It stores nothing and names what to fix when the digest has:
 
-The report gives `anchors`, the quotes it cannot find in the text, and `section_summaries`, the summaries that are `thin` for their section; `warnings` lists both. Fix each one, or confirm it is a false positive, before ingest.
+- a structural error, or prose outside Chinese;
+- a section in `reading.sections` without a summary;
+- for a `full` reading, a substantial article section without an entry;
+- a quote that does not occur in the article text;
+- a summary that is short for the length of its section.
 
-The first ingest of an exact version needs `full` or whole-document `visual` coverage. A `needs_visual_reading` manifest takes a `visual` digest whose page ranges cover every page, and an `abstract_only` manifest cannot be ingested. After ingest, assign a missing topic with `annotate` or `organize`.
+Fix the named points and run the command again. For a quote that is not found, first replace it with a sentence of the prepared text that states the same result. The last two points are judged by rule, so once every other point is fixed, `--accept-warnings` stores the digest with the ones that are false positives, such as a quote whose only source is a caption that the text extraction dropped. `passage --finding` then locates that finding through its locator.
 
-When a later question needs a result the stored digest lacks, locate the relevant sections through the summaries in `passage --outline` or with `passage --grep`, read them completely with `passage --section`, and merge a targeted digest that holds their summaries and the new facets and findings, using the durable `manifest_path` that `lookup` returns:
+The report gives the stored `reading_status`, the `unread_sections` of a `targeted` digest, the durable `manifest_path`, and `classification_status`; assign a topic with `annotate` while it is `pending`. A scan is read whole: a `needs_visual_reading` manifest takes a `visual` digest whose page ranges cover every page. An `abstract_only` manifest cannot be ingested.
+
+## Extend a Stored Digest
+
+When a later question needs a result the stored digest lacks:
+
+1. Find the sections that hold it: the `unread_sections` from `lookup`, the summaries in `passage --outline`, or `passage --grep "<term>"`.
+2. Read them completely with `passage "<identifier>" --section "<heading>" --max-chars 0`.
+3. Write a `targeted` digest that holds only what this reading adds: the summaries of the sections just read, and the new facets and findings. It needs `schema_version`, `language`, `facets`, and `reading`.
+4. Ingest it with the `manifest_path` that `lookup` returns:
 
 ```bash
-python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest.json>" --digest "<targeted-digest.json>" --merge
+python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<targeted-digest.json>"
 ```
 
-A targeted digest needs only `schema_version`, `language`, `facets`, and `reading`. The merge keeps the stored overview and records, appends new findings and facets, replaces a finding that has the same statement and locator, and gives a stored section its summary when it had none.
+A `targeted` digest merges into the stored one without an option: stored records stay, new findings and facets are appended, a finding with the same statement and locator is replaced, and a stored section gains its summary when it had none. While the stored digest is itself `targeted`, an `overview.tldr` or `overview.summary` in the new digest replaces the stored one, so refine the overview when the new sections change it; the overview of a `full` digest stays. The status stays `targeted` until a `full` digest is merged with `--merge`.
 
-An approved repair starts with `backup`, rebuilds the complete digest from the stored article, and replaces it:
+## Replace a Stored Digest
+
+Replacing a digest discards the stored one, so it needs the user's approval. Run `backup`, rebuild the complete digest from the stored article, and replace it:
 
 ```bash
-python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest.json>" --digest "<complete-replacement.json>" --replace-digest
+python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<complete-replacement.json>" --replace-digest
 ```

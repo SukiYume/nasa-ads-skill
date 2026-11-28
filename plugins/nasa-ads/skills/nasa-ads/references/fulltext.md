@@ -1,10 +1,10 @@
 # Full-Text Retrieval and Reading
 
-Contents: [Bundled full-text CLI](#bundled-full-text-cli) · [Import a local copy](#import-a-local-copy) · [Source discovery and ranking](#source-discovery-and-ranking) · [Manifest results](#manifest-results) · [Reading procedure](#reading-procedure) · [Optional local helpers](#optional-local-helpers)
+Contents: [Fetch](#fetch) · [Import a local copy](#import-a-local-copy) · [Fetch results](#fetch-results) · [Reading procedure](#reading-procedure) · [Optional local helpers](#optional-local-helpers)
 
-Load this reference when a task fetches or reads article content. Run [local lookup](literature-memory.md#local-lookup-and-reading) first, apply the shared [reading scope](../SKILL.md#reading-scope), and load [digest-schema.md](digest-schema.md) when the exact version needs a digest.
+Load this reference to fetch and read an article that the library holds no digest of. [Using a Paper's Content](../SKILL.md#using-a-papers-content) decides when that is the case and how much to read; [digest-schema.md](digest-schema.md) covers the digest.
 
-## Bundled Full-Text CLI
+## Fetch
 
 Fetch bibcodes, DOIs, arXiv IDs, or arXiv URLs, each as a separate shell-quoted argument:
 
@@ -14,43 +14,22 @@ python3 "<skill-dir>/scripts/fulltext.py" fetch \
   arXiv:1602.03837
 ```
 
-Bibcodes require `ADS_API_TOKEN`. Direct arXiv identifiers use public arXiv metadata and article services without a SciX token.
+Bibcodes and DOIs need `ADS_API_TOKEN`. Direct arXiv identifiers use public arXiv services without a token. An arXiv ID without a suffix names the paper, so `auto` can prepare its published version; `--source arxiv` keeps the preprint, and a suffix such as `v2` fetches that exact version. The result's `version` and `source` say what was prepared; figure and section numbers can differ between versions.
 
-Useful options:
+| Option | Use |
+|---|---|
+| `--source auto\|publisher\|author\|arxiv\|ads` | Restrict the source; `auto` prefers the open published version, then the accepted manuscript, the preprint, and the ADS scan |
+| `--format auto\|html\|pdf` | `auto` prefers structured HTML and falls back to PDF; ask for `pdf` to check equations, figures, tables, or pagination |
+| `--refresh` | Check the sources again when a cached copy exists |
+| `--use-unpaywall` | Also ask Unpaywall for open copies; needs `UNPAYWALL_EMAIL`, which is sent to that service |
+| `--cache-dir`, `--timeout`, `--max-mib` | Cache location, request timeout in seconds, and size limit |
+| `--library-dir`, `--no-store` | Library location, or no library writes |
 
-```text
---source auto|publisher|author|arxiv|ads
---format auto|html|pdf
---cache-dir <directory>
---refresh
---timeout <seconds>
---max-mib <MiB>
---use-unpaywall
---library-dir <directory>
---no-store
-```
-
-`--format auto` selects validated structured HTML within the best available version and falls back to PDF. Use `--format pdf` for equations, figures, tables, pagination, or visual review. Explicit format requests validate the response format.
-
-Fetch captures available article metadata and abstracts by default, including an abstract-only result, and each result carries `literature.owed`; finish what it lists as in [capture and summary completion](literature-memory.md#automatic-capture-and-summary-completion). A local persistence failure keeps the prepared files and exits nonzero; apply [failure routing](../SKILL.md#failure-routing).
-
-After a text-bearing fetch, inventory the article structure:
-
-```bash
-python3 "<skill-dir>/scripts/fulltext.py" outline \
-  "<manifest_path>" \
-  --limit 200
-```
-
-Pass the result's `manifest_path` so the outline can use the headings of an HTML source, or `selected.text_path` for the text alone. The outline lists each inferred section with its `heading`, starting `line`, length in `lines`, and `words`; text before the first heading appears as `Front matter`. An HTML source's own headings are used when it has them, and headings inferred from text keep the numbered lines whose numbers ascend in reading order. Reconcile noisy, duplicated, or missing headings against the artifact. The line numbers let a reader open one section at a time and skip the reference list, and the headings become the digest's `reading.sections`.
-
-`--use-unpaywall` requires `UNPAYWALL_EMAIL`. The address is sent to the Unpaywall API as its required query parameter.
-
-The default cache root is `%LOCALAPPDATA%\nasa-ads\fulltext` on Windows and `${XDG_CACHE_HOME:-~/.cache}/nasa-ads/fulltext` elsewhere. `NASA_ADS_CACHE_DIR` selects another root. Content-hash filenames preserve every validated artifact. Cached manifests remain reusable while their artifact and extracted-text hashes verify and their text comes from the current extraction. A cached artifact with text from an earlier extraction is prepared again from the cached file, with the warning `text_prepared_again_from_cached_artifact`; a selection that then fails validation is retrieved again. `--refresh` performs a current source check and reports failed or lower-authority refresh attempts without displacing a stronger cached result.
+A fetch reuses the copy in the download cache when it has one; every spelling of an identifier, such as `arXiv:1602.03837`, `1602.03837`, and its arXiv URL, shares that copy.
 
 ## Import a Local Copy
 
-When lawful retrieval returns `abstract_only` or a weaker version, the user can supply a PDF or HTML copy obtained through their own access. Import it with the paper's identifier and the version the file holds:
+When retrieval returns `abstract_only` or a weaker version, the user can supply a PDF or HTML copy obtained through their own access. Import it with the paper's identifier and the version the file holds:
 
 ```bash
 python3 "<skill-dir>/scripts/fulltext.py" import "<paper.pdf>" \
@@ -59,94 +38,71 @@ python3 "<skill-dir>/scripts/fulltext.py" import "<paper.pdf>" \
   --source-url "https://doi.org/10.1093/mnras/stz1521"
 ```
 
-`--version` is `published`, `accepted`, `preprint`, or `scan`; confirm it from the file itself, such as journal typesetting or an arXiv stamp. `--source-url` optionally records an HTTPS address the file came from. The file passes the same format, extraction, and title-identity checks as a download, and the result is a manifest with `selected.candidate.source` `user` and the warning `user_supplied_artifact`. Metadata capture, `outline`, reading, validation, and ingest then proceed as for `fetch`. Bibcodes and DOIs need `ADS_API_TOKEN` for metadata; the local file path stays out of the manifest.
+`--version` is `published`, `accepted`, `preprint`, or `scan`; confirm it from the file itself, such as journal typesetting or an arXiv stamp. `--source-url` optionally records an HTTPS address the file came from. The file passes the same checks as a download, and the result has the same fields as a fetch result with `source` `user`. Bibcodes and DOIs need `ADS_API_TOKEN` for metadata.
 
-## Source Discovery and Ranking
+## Fetch Results
 
-SciX metadata and resolver records supply identity and candidate discovery. Normalized arXiv IDs produce official article paths directly:
+`fetch` and `import` print one result per input:
 
-```text
-https://arxiv.org/html/<arxiv-id>
-https://arxiv.org/pdf/<arxiv-id>
-```
+| Field | Contents |
+|---|---|
+| `status` | `fulltext`, `needs_visual_reading`, `abstract_only`, or `error` |
+| `bibcode`, `title` | The paper |
+| `version`, `source`, `format` | Which version was prepared, from where, as HTML or PDF |
+| `text_path`, `words`, `lines` | The prepared article text and its size |
+| `sections` | The article outline: each `heading` with its first `line`, length in `lines`, and `words`; text before the first heading appears as `Front matter` |
+| `artifact_path`, `pages` | The downloaded HTML or PDF, and the page count of a PDF |
+| `manifest_path` | The complete record of this fetch, which `ingest` takes |
+| `warnings` | For example `selected_fulltext_is_preprint` or `user_supplied_artifact` |
+| `literature` | The [capture](literature-memory.md#capture) of this fetch; `owed` names the `ingest` it still needs |
 
-`https://arxiv.org/abs/<arxiv-id>` supplies metadata. Preserve explicit arXiv version suffixes such as `v2`.
-
-An explicit version selects matching metadata and article URLs. A failed exact-version lookup remains unresolved until that version is obtained. Stored versions are selected by authority and explicit version identity. A scientific dimension that a complete local record leaves uncovered can be checked using its verified local artifact and durable manifest.
-
-Automatic ranking uses two dimensions:
-
-1. Version authority: open published version, accepted author manuscript, submitted/preprint version, ADS scan.
-2. Machine readability within that version: structured HTML, text-bearing PDF, scan requiring visual reading.
-
-The CLI validates every downloaded candidate. Validation covers content type, size, safe HTTPS redirects, access or challenge pages, subscription previews that show an abstract and references without the article body, landing pages that load the body separately, recognized by an abstract followed by too little body prose, landing-page strength, title identity, and PDF extraction. A rejected publisher page falls through to the next candidate, such as the arXiv preprint. Resolver links remain candidates until validation succeeds.
-
-SciX bearer credentials travel only to `api.scixplorer.org`. External article requests carry no SciX authorization header. Retrieval uses lawful public access and bounded redirects.
-
-## Manifest Results
-
-`fetch` prints one JSON result per input. Inspect `status`, selected version, provenance, hashes, artifact path, text path, and attempts before reading files.
+A nonzero exit status with `literature.status` `failed` means the article was prepared and the library write failed; the files stay in the cache.
 
 ### `fulltext`
 
-`selected.text_path` contains prepared article text. `selected.artifact_path` supports checks of figures, equations, tables, pagination, and extraction ambiguities.
+Read the article from `text_path`; figure and table captions are part of the text. The HTML at `artifact_path` holds the tables and equations as published and settles what the text extraction left ambiguous.
+
+To look at a figure itself, fetch the same version as a PDF, with `--format pdf` and the `--source` of the first result, and open it with the host's reader, or render the pages that hold the figure with `fulltext.py render "<artifact_path>" --pages <first>-<last>`. The digest of that version covers the PDF too, so it needs no ingest of its own.
 
 Prepared HTML text marks superscripts as `^{...}` and subscripts as `_{...}`, so `2 × 10^{16} G` stays distinct from `1016`, and carries math as TeX: `$...$` inline and `$$...$$` on its own line for a displayed equation. Equations published only as images leave a gap in the text. PDF text keeps the characters of superscripts and subscripts on the line, so `10^{16}` can read as `1016`; check exponents and indices in the artifact.
 
-`selected.sha256` identifies the downloaded artifact bytes. `selected.text_sha256` identifies extracted text. `selected.content_sha256` identifies normalized scientific content and lets the database recognize an unchanged article inside a refreshed HTML shell or PDF container.
-
-The manifest records version authority. `selected_fulltext_is_preprint` marks preprint-derived evidence. Decisive publication-specific claims use the published version when lawful access exists.
+Headings of a PDF are inferred from its text and can be noisy, duplicated, or missing; reconcile them against the artifact. When the prepared version is a preprint, claims specific to the publication use the published version where lawful access exists.
 
 ### `needs_visual_reading`
 
-The PDF is available and its text layer is sparse, missing, or unusable.
+The PDF has no usable text layer, so a scan is read whole, page by page:
 
-1. Read `selected.statistics.pages` and `selected.artifact_path`.
-2. Use the host's native PDF vision reader when available.
-3. Render bounded page ranges when page images are needed:
+1. Take `pages` and `artifact_path` from the result.
+2. Use the host's native PDF vision reader when available. Otherwise render page images in ranges of at most twenty pages:
 
 ```bash
-python3 "<skill-dir>/scripts/fulltext.py" render \
-  "<selected.artifact_path>" \
-  --pages 1-20
+python3 "<skill-dir>/scripts/fulltext.py" render "<artifact_path>" --pages 1-20
 ```
 
-4. Inspect every content-bearing page in order for a new exact-version record. Process ranges of at most twenty pages.
-5. For targeted verification of a complete stored version, inspect the relevant section and its surrounding context, method, result, and limitation statements.
-6. Record all visually inspected page ranges and recheck exact values, symbols, table cells, and short quotations at sufficient resolution.
+3. Inspect every content-bearing page in order, and recheck exact values, symbols, table cells, and short quotations at a higher resolution with `--dpi <72-300>` (default 150); page images are authoritative because OCR can drop characters and flatten tables.
+4. Record the inspected ranges in `reading.visual_page_ranges` of a `visual` digest; `ingest` requires them to cover every page.
 
-Model vision supplies the default scan-reading path when the host supports local PDF or page-image inspection. Page images remain authoritative for exact transcription because OCR can omit characters and flatten table structure. A host without visual capability reports `visual_reading_unavailable` and keeps the article outside claim-level evidence.
+A host without visual capability reports `visual_reading_unavailable` and keeps the article outside claim-level evidence.
 
 ### `abstract_only`
 
-All full-text candidates failed. Report sources and errors from `attempts`. The abstract supports relevance triage and clearly labeled abstract-level statements. Claims about unseen methods, limitations, appendices, tables, or negative content remain unsupported.
+Every full-text source failed. The result carries the `abstract` and the `attempts` with each source and error; report them. The abstract supports relevance triage and clearly labeled abstract-level statements. Claims about methods, limitations, appendices, tables, or what the paper lacks remain unsupported until a copy is [imported](#import-a-local-copy).
 
 ### `error`
 
-Identifier, credential, network, or input processing failed before a complete manifest was produced. Correct the reported cause and rerun the bundled CLI.
+The identifier, credentials, network, or input failed before an article was prepared. Correct the cause named in `error` and run the command again.
 
 ## Reading Procedure
 
-For an exact version that needs a complete digest, read the body once and write the digest while reading:
+These points refine the reading step of [Using a Paper's Content](../SKILL.md#using-a-papers-content):
 
-1. Confirm the title, authors, identifiers, and selected version.
-2. Run `outline` and reconcile its headings with the artifact.
-3. Read the body in order by line range, appendices included. Skip the reference list, acknowledgments, and author lists; look up a single reference entry when a finding needs `cited_from` or `compared_with`.
-4. After each section, write its [summary](digest-schema.md#reading-coverage) and its [findings](digest-schema.md#findings), with quotes copied from the text just read.
-5. Open the artifact where text extraction leaves a value, sign, exponent, equation, or table cell ambiguous.
-6. Write the overview last, then [validate and ingest](digest-schema.md#validation-and-ingest) the digest.
+- Confirm that the title and `version` of the result are the paper and version the task needs.
+- Read the chosen sections in article order. Skip the reference list, acknowledgments, and author lists; look up a single reference entry when a finding needs `cited_from` or `compared_with`.
+- After each section, write its [summary](digest-schema.md#reading-coverage) and its [findings](digest-schema.md#findings), with quotes copied from the text just read.
+- Write the overview last.
 
-Verify the task's investigation set with [reading-check](literature-memory.md#local-lookup-and-reading) and apply the shared [handoff criteria](../SKILL.md#completion-and-handoff).
+`fulltext.py outline "<manifest_path>"` prints the `sections` of a prepared article again.
 
 ## Optional Local Helpers
 
-The CLI uses the Python standard library and detects these optional helpers:
-
-- `pdftotext` for PDF text extraction in reading order, which keeps the columns of two-column pages in sequence;
-- `pdfinfo` for page counts;
-- `pdftoppm` for page rendering;
-- `pypdf` as a Python extraction and page-count fallback.
-
-`NASA_ADS_PDFTOTEXT`, `NASA_ADS_PDFINFO`, and `NASA_ADS_PDFTOPPM` override executable discovery. Missing helpers produce manifest warnings and route suitable PDFs to visual reading.
-
-Routine retrieval uses official arXiv HTML or PDF. Source archives can contain multi-file trees and executable build steps, so this workflow leaves source compilation outside the bundled CLI.
+PDF work uses these helpers when they are installed: `pdftotext` for text in reading order, `pdfinfo` for page counts, `pdftoppm` for `render`, and the Python package `pypdf` as a fallback for text and page counts. A missing helper produces a warning in the result and can route a PDF to visual reading; tell the user which helper to install. `NASA_ADS_PDFTOTEXT`, `NASA_ADS_PDFINFO`, and `NASA_ADS_PDFTOPPM` name an executable outside the PATH.

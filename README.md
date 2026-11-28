@@ -7,7 +7,7 @@
 Literature reviews · Manuscript evidence · Local Web · BibTeX
 
 [![SciX](https://img.shields.io/badge/Literature-SciX-0B3D91)](https://scixplorer.org/)
-[![Version](https://img.shields.io/badge/version-3.2.3-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-3.3.0-6f42c1)](plugins/nasa-ads/.codex-plugin/plugin.json)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)](https://www.python.org/)
 [![Local Web](https://img.shields.io/badge/Library-Local%20Web-167D8D)](#open-the-web-library)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
@@ -31,7 +31,8 @@ Literature reviews · Manuscript evidence · Local Web · BibTeX
 
 Every task also builds a library you keep:
 
-- **Whole papers, read once.** Whatever the question was, each paper the agent opens is read in full and summarized into your library as a [layered reading](#inside-a-complete-reading): summaries of the paper and of every section, and each citable result with its key numbers, location, and a short verbatim quote. The next question about that paper starts from the saved summary.
+- **Read once, reused later.** What the agent reads of a paper is saved to your library as a [layered reading](#inside-a-reading): summaries of the paper and of each section it read, and each citable result with its key numbers, location, and a short verbatim quote. The next question about that paper starts from the saved reading, with no download and no second reading.
+- **As deep as the question.** Ask the agent to read a paper and it reads the whole article. A question about one figure or value reads the sections that answer it, and a later question adds to the same reading.
 - **Cite the exact result.** A manuscript often cites a paper for one number or one inference. You can later retrieve that specific result with its location, citation key, and original source, and reopen only the paragraph of the saved article that states it.
 - **Browse and export.** A local Web page lets you browse the library by topic and writing role, and export BibTeX.
 
@@ -40,9 +41,9 @@ Every task also builds a library you keep:
 ```mermaid
 flowchart TB
     Q["Your research question"] --> L["Check your library"]
-    L -->|Complete reading saved| U["Answer · Web · BibTeX"]
-    L -->|Missing or incomplete| S["Search SciX and screen candidates"]
-    S --> R["Read the selected papers in full<br/>Save summaries, findings, topics"]
+    L -->|Reading saved| U["Answer · Web · BibTeX"]
+    L -->|Not read yet| S["Search SciX and screen candidates"]
+    S --> R["Read what the answer depends on<br/>Save summaries, findings, topics"]
     R --> U
 ```
 
@@ -56,7 +57,7 @@ Paste this prompt into an agent that has terminal and internet access. It follow
 <summary><strong>Copy the installation prompt</strong> · The agent completes setup and verification</summary>
 
 ```text
-Install the current NASA ADS Skill from https://github.com/SukiYume/nasa-ads-skill on this computer: read its README and follow the Install section for the current agent host, install missing prerequisites and the complete skill, replace only an existing nasa-ads installation when needed, check ADS_API_TOKEN without displaying its value and guide me through token setup for online SciX access when it is absent, verify SKILL.md, agents/openai.yaml, scripts/ads_api.py, scripts/fulltext.py, scripts/literature_db.py, scripts/library_catalog.py, scripts/library_migrate.py, scripts/library_web.py, scripts/adslib.py, assets/index.html, assets/style.css, assets/app.js, references/research-writing.md, references/ads-cli.md, references/fulltext.md, references/literature-memory.md, references/library-maintenance.md, references/digest-schema.md, references/libraries.md, and references/http-fallback.md, read the installed SKILL.md, run all four CLI version checks, run install from the installed scripts/adslib.py to register the adslib command and verify adslib --version in a fresh terminal, run the API, full-text, and library checks from the README's Verify the Installation section when credentials are available, verify that the Web page loads, and report the installed path, version, and results.
+Install the current NASA ADS Skill from https://github.com/SukiYume/nasa-ads-skill on this computer: read its README and follow the Install section for the current agent host, install missing prerequisites and the complete skill, replace only an existing nasa-ads installation when needed, check ADS_API_TOKEN without displaying its value and guide me through token setup for online SciX access when it is absent, verify SKILL.md, agents/openai.yaml, scripts/ads_api.py, scripts/fulltext.py, scripts/literature_db.py, scripts/library_catalog.py, scripts/library_web.py, scripts/adslib.py, assets/index.html, assets/style.css, assets/app.js, references/research-writing.md, references/ads-cli.md, references/fulltext.md, references/stored-evidence.md, references/literature-memory.md, references/library-maintenance.md, references/digest-schema.md, references/libraries.md, and references/http-fallback.md, read the installed SKILL.md, run all four CLI version checks, run install from the installed scripts/adslib.py to register the adslib command and verify adslib --version in a fresh terminal, run the API, full-text, and library checks from the README's Verify the Installation section when credentials are available, verify that the Web page loads, and report the installed path, version, and results.
 ```
 
 </details>
@@ -254,7 +255,7 @@ python "$nasaAdsSkill/scripts/adslib.py" --version
 python "$nasaAdsSkill/scripts/ads_api.py" --no-store search --query 'bibcode:2016PhRvL.116f1102A' --fields 'bibcode,title,year' --rows 1
 ```
 
-All four versions should read `3.2.3`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
+All four versions should read `3.3.0`, and the search should return `2016PhRvL.116f1102A`. Use `py -3` where Windows registers Python that way. `--no-store` keeps test results out of your library.
 
 <details>
 <summary><strong>Full-text and library checks</strong></summary>
@@ -271,7 +272,7 @@ python "$nasaAdsSkill/scripts/fulltext.py" fetch 'arXiv:1901.04502' --source arx
 python "$nasaAdsSkill/scripts/literature_db.py" template
 ```
 
-The fetch should report `status: fulltext` from `https://arxiv.org/html/1901.04502` and list `artifact_path`, `text_path`, and `manifest_path` in the download cache; `fulltext.py outline <manifest_path>` shows the article's sections with their starting lines. `--format pdf` requests the PDF for equations, figures, or page layout. The template prints an empty reading record, with `overview`, `facets`, and `reading` among its fields.
+The fetch should report `"status":"fulltext"` with `"source":"arxiv"`, list `artifact_path`, `text_path`, and `manifest_path` in the download cache, and show the article's `sections` with their starting lines. `--format pdf` requests the PDF for equations, figures, or page layout. The template prints an empty reading record, with `overview`, `facets`, and `reading` among its fields.
 
 </details>
 
@@ -299,9 +300,9 @@ Describe the scientific question and the evidence you need:
 
 What to expect:
 
-- The agent checks your library first and reuses complete readings, then searches SciX for missing or newer work.
-- Candidates from a broad search are screened by title and abstract; the ones kept are saved with short summaries.
-- Every paper whose content the agent assesses is read in full and saved, including papers it later leaves out of the answer. A question about one figure or value also produces a whole-paper reading the first time.
+- The agent checks your library first and reuses saved readings, then searches SciX for missing or newer work.
+- Papers a search returns are saved automatically with their abstracts, so you can find them again later.
+- A paper whose content the answer depends on is read from its text, and the reading is saved. Asking the agent to read a paper gets the whole article; a question about one figure or value reads the sections that answer it.
 - In manuscript work, each claim cites the specific finding or value it rests on, at its location in the paper; a result the paper borrows is traced to its original source. A claim supported only by an abstract is labeled as such.
 - Unavailable full text or a failed save is reported with the answer. When only the abstract is available, you can download the article through your own access and give the agent the file path.
 
@@ -327,16 +328,16 @@ Your library lives on this computer, separate from the installed skill; a new co
 | --- | --- |
 | **Metadata** | Identifying a paper and judging its relevance |
 | **Abstract** | Statements about what the abstract reports |
-| **Complete or visual reading** | Claims about the paper's data, methods, values, figures, tables, and conclusions, for one exact article version |
+| **Reading** | Claims about the data, methods, values, figures, tables, and conclusions in the sections that were read, for one exact article version |
 
-Papers found in a broad search usually stay at the metadata or abstract level, and the papers the agent investigates reach a complete reading; a scanned PDF is read page by page as a visual reading. A paper can have several saved versions, such as a preprint and its journal article, so paper counts and reading counts can differ. A journal version fetched after its preprint was read gets its own reading.
+Papers found in a search stay at the metadata or abstract level until the agent reads them. A reading is complete when it covers the whole article and partial when it covers some sections; the library records which, and a partial reading lists the sections still unread. A scanned PDF is read page by page as a visual reading. A paper can have several saved versions, such as a preprint and its journal article, so paper counts and reading counts can differ. A journal version fetched after its preprint was read gets its own reading.
 
-### Inside a Complete Reading
+### Inside a Reading
 
-A complete reading is layered, so a later question reads only as deep as it needs:
+A reading is layered, so a later question reads only as deep as it needs:
 
 - **One-line and paragraph summaries**: what the paper did and found, with its headline numbers, research questions, and study type.
-- **Section summaries**: every section of the article with a summary of what it says: its argument, data, methods, results, and caveats. Together they form a summary of the whole article.
+- **Section summaries**: each section that was read, with a summary of what it says: its argument, data, methods, results, and caveats. In a complete reading they form a summary of the whole article.
 - **Findings**: the results a manuscript would cite, grouped by scientific topic: measurements, constraints, non-detections, the authors' inferences, model predictions, comparisons with other work, and stated limitations. Each has its section, figure, table, or equation, how firmly the authors state it, a numbered id such as `polarization.2`, and a short verbatim quote that locates its paragraph in the saved article.
 - **Values**: the headline numbers, with symbol, unit, uncertainty or range, whether each was measured, fitted, derived, assumed, predicted, or a limit, and the model and conditions it applies to.
 - **Objects, data, and methods**: named sources and facilities with their alternative names, each observation or sample, and each analysis method with its assumptions.
@@ -374,7 +375,7 @@ python "$nasaAdsSkill/scripts/literature_db.py" parameters "rotation measure" --
 python "$nasaAdsSkill/scripts/literature_db.py" parameters --paper "2016PhRvL.116f1102A" --format csv --output parameters.csv
 ```
 
-Each row shows the citation key, article version, reading level, finding and its `finding_id`, location, and the original source in `cited_from` when the paper restates earlier work. `--kind prediction` selects model predictions, and `--status fitted` or `--status upper-limit` narrows the value type. Results come only from complete readings; a requested paper listed under `without_complete_digest` still needs to be read.
+Each row shows the citation key, the finding and its `finding_id`, location, and the original source in `cited_from` when the paper restates earlier work; `papers` lists each paper's title, article version, and reading level once. `--kind prediction` selects model predictions, and `--status fitted` or `--status upper-limit` narrows the value type. Results come from saved readings; a requested paper listed under `without_digest` has not been read yet.
 
 `passage` prints a small part of a saved article: the paragraph behind a finding, one section, or the paragraphs that mention a term. Checking a cited number this way takes one paragraph of reading.
 
@@ -420,7 +421,7 @@ adslib
 
 It starts a background service and opens the browser; you can close the terminal. Run it again after restarting the computer. The page needs no SciX token and works offline.
 
-![The local Web library: topic tree, filtered paper list, and a paper's complete reading](.github/images/web-library.png)
+![The local Web library: topic tree, filtered paper list, and a paper's saved reading](.github/images/web-library.png)
 
 | Command | Action |
 | --- | --- |
@@ -436,7 +437,7 @@ It starts a background service and opens the browser; you can close the terminal
 | `--port <number>` | Picks a port; the default address is `http://127.0.0.1:8765`. A busy port is replaced by a free one, so use the printed URL. With several services for one library, it chooses among them |
 | `--no-open` | Skips the browser |
 
-For example, `adslib --library-dir "$HOME/other-library" --port 8766` opens a second library on its own port. Startup prints a log path; logs and service records live in `%LOCALAPPDATA%\nasa-ads\runtime` on Windows or `${XDG_STATE_HOME:-~/.local/state}/nasa-ads/runtime` elsewhere, or in `NASA_ADS_RUNTIME_DIR`. Before registration, run `scripts/adslib.py` from the installed skill folder directly.
+For example, `adslib --library-dir "$HOME/other-library" --port 8766` opens a second library on its own port. Startup prints a log path; the log is removed when the service stops, and the log of a failed start is kept. Logs and service records live in `%LOCALAPPDATA%\nasa-ads\runtime` on Windows or `${XDG_STATE_HOME:-~/.local/state}/nasa-ads/runtime` elsewhere, or in `NASA_ADS_RUNTIME_DIR`. Before registration, run `scripts/adslib.py` from the installed skill folder directly.
 
 | What you want | How |
 | --- | --- |
@@ -446,7 +447,7 @@ For example, `adslib --library-dir "$HOME/other-library" --port 8766` opens a se
 | Limit years | Open the year control, enter a range, and apply it |
 | Browse by SciX subject | Click a subject term in a paper's overview |
 | Read a paper | Switch between overview, scientific facets, citations, and article versions |
-| See data, methods, and values | The overview holds the summaries, objects, data, methods, limitations, and assessment; scientific facets hold each finding with its values, as [Inside a Complete Reading](#inside-a-complete-reading) lists them |
+| See data, methods, and values | The overview holds the summaries, objects, data, methods, limitations, and assessment; scientific facets hold each finding with its values, as [Inside a Reading](#inside-a-reading) lists them |
 | Return to the same view | Copy the page link; it keeps filters, page, paper, and tab |
 | Use the keyboard | `/` focuses search; Escape closes the year control or reader; arrow keys switch tabs |
 | See new papers | Click refresh after the agent updates the library |
@@ -513,11 +514,11 @@ python "$nasaAdsSkill/scripts/literature_db.py" check
 python "$nasaAdsSkill/scripts/literature_db.py" audit
 ```
 
-`stats` shows counts and the library folder. `check` lists papers still waiting for a summary or a topic and article versions that were downloaded and never read into the library, and exits with 1 while any remain; `check --recent 12` limits it to the last 12 hours of work. `audit` checks the database, saved files, metadata, and citation caches; some publications legitimately lack fields such as an abstract, and the report separates those from real errors. After large cleanups, `compact` shrinks the database file to its real size.
+`stats` shows counts and the library folder. `check` lists article versions that were downloaded and never read into the library, and read papers without a topic, and exits with 1 while any remain; `check --recent 12` limits it to the last 12 hours of work. `audit` checks the database, saved files, metadata, and citation caches; some publications legitimately lack fields such as an abstract, and the report separates those from real errors. After large cleanups, `compact` shrinks the database file to its real size.
 
 ### Refresh SciX Metadata
 
-> Back up my personal literature library, refresh every stored paper's metadata from SciX, add missing source summaries, and cache official BibTeX for papers that lack it.
+> Back up my personal literature library, refresh every stored paper's metadata from SciX, and cache official BibTeX for papers that lack it.
 
 A refresh corrects bibliographic fields, adds SciX subject terms and newly available abstracts, moves preprints and temporary bibcodes to their journal records, and merges verified duplicates while keeping their readings, topics, tags, and notes. Changed citation details replace the old cached citation. Run it when papers in your library have since been published. It needs a SciX token.
 
@@ -564,11 +565,11 @@ After a plugin update, run `adslib.py install` from the new plugin folder; then 
 | The `adslib` command is missing | [Register it](#register-the-adslib-command), then open a new terminal; restart an older terminal app or IDE if needed |
 | The Web page cannot connect | Run `adslib`, keep the service running, and open the exact printed URL |
 | Web shows an unexpected count or an empty library | Check the library folder shown on the page, the active filters, and your [data location](#data-location) |
-| Papers are marked pending or unclassified | Ask the agent to finish their summaries and topics |
+| Read papers are unclassified | Ask the agent to assign their topics |
 | The agent reports two different readings of one article | One article text was saved under two library entries, such as its arXiv record and its journal record before SciX linked them, and read once under each. Nothing is lost; ask the agent to reconcile them, and the two entries become one |
 | Full text is unavailable | The answer uses the available metadata or abstract and reports the gap; download the article through your own access and give the agent its file path to have it read in full |
 | A local search misses text you expect | Pick the scope that holds it: metadata for titles and abstracts, summaries for the agent's readings, or full text for the saved article. Chinese terms match as substrings |
-| The agent reports that the library comes from an earlier release | Ask it to migrate the library; `literature_db.py migrate` backs it up first and prints the backup location |
+| The agent reports that the library comes from an earlier release | This release reads only its own library format and leaves the old library untouched. Convert it once with release 3.2.3 (`literature_db.py migrate`), or start a new library in another folder |
 
 ## Privacy and Further Reading
 

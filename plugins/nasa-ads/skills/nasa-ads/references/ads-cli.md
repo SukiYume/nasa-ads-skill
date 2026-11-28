@@ -11,7 +11,7 @@ Load this reference before using `scripts/ads_api.py`, the standard-library clie
 --no-store
 ```
 
-JSON endpoints print UTF-8 JSON and `export` prints citation text. `search` and `bigquery` capture returned records by default and add a `literature` object; use `--no-store` for exploratory previews, then follow [screening before capture](literature-memory.md#screening-before-capture) and [summary completion](literature-memory.md#automatic-capture-and-summary-completion). A storage failure keeps the SciX response and exits nonzero; apply [failure routing](../SKILL.md#failure-routing). Every other subcommand writes nothing to the library; retrieve metadata for the papers it surfaces with `bigquery`, which captures them for summaries and citation export.
+JSON endpoints print UTF-8 JSON and `export` prints citation text. `search` and `bigquery` store the returned records in the library and add a [`literature` object](literature-memory.md#capture), whose `already_read` names the hits that have a digest; pass `--no-store` for counts, facets, and trial queries. A storage failure keeps the SciX response and exits nonzero; apply [failure routing](../SKILL.md#failure-routing). Every other subcommand writes nothing to the library; retrieve metadata for the papers it surfaces with `bigquery`, which stores them for lookup and citation export.
 
 ## Search
 
@@ -21,12 +21,12 @@ Use this field set for literature research when every field is needed:
 bibcode,title,author,abstract,year,pub,doi,identifier,citation_count,read_count,property,doctype,esources,volume,issue,page,eid,pubdate,uat,has
 ```
 
-`uat` returns curated Unified Astronomy Thesaurus subjects and `has` lists the content SciX indexes for the record, such as `body`, `data`, or `reference`. Stored searches save both on the paper; the Web reader shows UAT subjects and indexed body or data holdings.
+`uat` returns curated Unified Astronomy Thesaurus subjects and `has` lists the content SciX indexes for the record, such as `body`, `data`, or `reference`. This field set is the default of `--fields`, and `--rows` defaults to 10.
 
-Choose fields, page size, and sorting for the task. This example previews a small citation-sorted page for relevance screening:
+Choose fields, page size, and sorting for the task. This example returns a small citation-sorted page for relevance screening:
 
 ```bash
-python3 "<skill-dir>/scripts/ads_api.py" --no-store search \
+python3 "<skill-dir>/scripts/ads_api.py" search \
   --query 'title:"gravitational waves"' \
   --fields 'bibcode,title,author,abstract,year,pub,doi,identifier,doctype,volume,issue,page,eid,pubdate,citation_count' \
   --rows 10 \
@@ -55,7 +55,7 @@ python3 "<skill-dir>/scripts/ads_api.py" search \
 
 `--param <key>=<value>` passes another search parameter, such as `hl.fragsize=300` or `facet.prefix=Ap`; `q`, `fl`, `rows`, `start`, `sort`, and `fq` come from their own options.
 
-Repeat `--collection 'FRB/Propagation'` and `--role methods` to give captured results a topic path and a [writing role](literature-memory.md#classification-and-manuscript-roles). Stored searches add the complete metadata fields to custom `--fields`; `--no-store` preserves the requested field set.
+`--collection 'FRB/Propagation'` and `--role methods` give every returned record that topic path and [writing role](literature-memory.md#classification-and-manuscript-roles); use them only for a query whose every hit belongs there, such as a list of chosen bibcodes. Stored searches add the complete metadata fields to custom `--fields`; `--no-store` preserves the requested field set.
 
 Useful query forms:
 
@@ -81,7 +81,7 @@ similar(bibcode:2016PhRvL.116f1102A)         similar papers
 
 ### Subject and Holdings Filters
 
-SciX spans astrophysics, Earth science, planetary science, heliophysics, and biological and physical sciences. Combine these fielded forms with the query or `--fq`:
+Combine these fielded forms with the query or `--fq`:
 
 ```text
 uat:"black hole physics"                     curated UAT subject

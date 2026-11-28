@@ -1,29 +1,32 @@
 # Research and Manuscript Workflows
 
-Load this reference for literature reviews and for manuscript introduction, methods, or discussion research. It refines the shared [Literature Research](../SKILL.md#literature-research) steps and [reading scope](../SKILL.md#reading-scope); library commands are in [literature-memory.md](literature-memory.md).
+Load this reference for literature reviews and for manuscript introduction, methods, or discussion research. It refines the [Literature Research](../SKILL.md#literature-research) steps; the commands that query stored papers are in [stored-evidence.md](stored-evidence.md).
 
 ## Evidence Standard for Writing
 
-Manuscript claims rest on complete readings. A citation often targets one specific result: a measurement, a fitted value, a derived constraint, a model prediction, or one inference in the paper's argument, wherever it appears in the article. Complete digests record each of these as a finding with its locator, so a sentence that states what a paper measured, fitted, assumed, predicted, observed, or inferred cites that finding and article version. Abstracts and metadata serve discovery and screening; when a cited paper is still at the abstract level, read it fully before the claim enters the manuscript, or flag the claim as abstract-level with the access gap.
+A citation often targets one specific result: a measurement, a fitted value, a derived constraint, a model prediction, or one inference in the paper's argument, wherever it appears in the article. Digests record each of these as a finding with its locator, so a sentence that states what a paper measured, fitted, assumed, predicted, observed, or inferred cites that finding and article version. When a cited paper is still at the abstract level, read the sections that state the result before the claim enters the manuscript, or flag the claim as abstract-level with the access gap.
 
 Numbers in a manuscript come from stored values or from the article itself, never from memory or an abstract paraphrase.
 
 ## Cite Specific Results
 
-Find the target with `findings` for statements and inferences, or `parameters` for numbers; [query stored evidence](literature-memory.md#query-stored-evidence) lists the filters. For each cited result:
+Find the target with `findings` for statements and inferences, or `parameters` for numbers; [findings and parameters](stored-evidence.md#findings-and-parameters) lists the filters. For each cited result:
 
 1. Match the sentence to the row's evidential status: a `measured` value as a measurement, a `fitted` value with its `model`, an `interpretation` as the authors' inference, a `prediction` with the model that produces it, and a limit as a limit.
 2. Carry the value with its `uncertainty`, `unit`, `qualifier`, and `condition`, and keep the `dataset`, `method`, and `model` that bound it in the sentence or its caveats.
-3. A row with `cited_from` restates another work's result. Read and cite that original source; cite the restating paper for its own use or reanalysis of the result.
-4. Before the sentence is final, run `passage "<citekey>" --finding "<finding_id>"`, since digests store paraphrases, and check the number, sign, exponent, and the authors' wording of the inference in the returned paragraph. Add `--context 1` or read the `--section` when the paragraph lacks the needed setup.
-5. When the needed result is absent from a complete digest, merge it through a [targeted reading](digest-schema.md#validation-and-ingest) before citing it.
-6. An `assessment` point is the reader's evaluation of the paper. A manuscript states it as its own argument, supported by the findings it rests on.
+3. A row with `cited_from` restates another work's result. Resolve the named work with `ads_api.py reference "<cited_from text>"` and cite it as the source; cite the restating paper for its own use or reanalysis of the result. In a table of values, name the original in a source column. Read the original when a manuscript claim rests on the value.
+4. A finding's `quote` is the article's own wording. When the sentence depends on more than the quote shows, run `passage "<citekey>" --finding "<finding_id>"` and check the number, sign, exponent, and the authors' wording of the inference in the returned paragraph. Add `--context 1` or read the `--section` when the paragraph lacks the needed setup.
+5. When the needed result is absent from the stored digest, [extend the digest](digest-schema.md#extend-a-stored-digest) before citing it.
+6. `papers` gives the `version_kind` each row was read from. When that is a preprint and the bibliography entry is the published article, say so in the handoff, and check a decisive number in the published version when lawful access exists.
+7. An `assessment` point is the reader's evaluation of the paper. A manuscript states it as its own argument, supported by the findings it rests on.
 
 ## Plan the Search
 
 State the scientific question, population or physical regime, time range, required evidence, and target manuscript section. Search existing summaries, findings, methods, entities, and parameters first; reuse verified versions and cached citations. Search SciX for missing coverage, newly published work, updated versions, and citation relationships.
 
-Record queries, filters, dates, pagination, screening rules, and the searched source. Track selections and exclusions so the synthesis scope and any unfinished reading stay traceable; `runs` shows retrieval counts and summary progress.
+The library stores every search with its query, filters, and counts, and `runs` lists them; state them with the screening rules in the answer. Track selections and exclusions so the synthesis scope and any unfinished reading stay traceable.
+
+Writing roles go to the papers a section ends up using, through `annotate "<identifier>" --role <role>` after they are read. Leave `--collection` and `--role` off a search, where they would mark every hit.
 
 ## Review
 
@@ -50,7 +53,7 @@ For drafting, give the writer, or a manuscript-writing skill, one record per pla
 | Claim | The sentence or point the manuscript makes |
 | Evidence | The `findings` row, and the `parameters` row for each number |
 | Evidential status | Finding `kind` and value `status`, such as fitted value or author inference |
-| Locator and version | Finding `locator` and `finding_id`, version kind, reading status, and whether the passage was rechecked |
+| Locator and version | Finding `locator` and `finding_id`, version kind, and reading status |
 | Citation key | `citekey` of the paper, or of the original source for rows with `cited_from` |
 | Scope and caveats | Sample, model, condition, and limitations that bound the claim |
 

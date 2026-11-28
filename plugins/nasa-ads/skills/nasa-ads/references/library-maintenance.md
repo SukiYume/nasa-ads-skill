@@ -11,9 +11,9 @@ audit --skip-hashes
 check
 ```
 
-`lookup`, `passage`, `show`, `search`, `findings`, `parameters`, `list`, `stats`, `pending`, `check`, `reading-check`, `runs`, plain `collections`, offline `citations`, Web requests, and `audit` use read-only connections, and reads of a missing library create no files. `audit` and `backup` require an existing database.
+`audit` and `backup` require an existing database; the query commands of [stored-evidence.md](stored-evidence.md), `stats`, `check`, and `runs` write nothing, and reading a missing library creates no files.
 
-`audit` checks SQLite integrity, foreign keys, digest validity, complete reading state, search-index parity, primary and historical objects and their hashes, paper metadata, source-snapshot hashes and evidence levels, historical pending summaries, topic assignments, and missing citation caches. An unhealthy audit exits nonzero; `--skip-hashes` gives a faster structural pass. Some document types and unindexed publications legitimately lack metadata fields, so verify reported gaps against the source. Plain [`check`](literature-memory.md#automatic-capture-and-summary-completion) covers the whole library.
+`audit` reports `errors` (database integrity, invalid digests, stored files that are missing or changed, search-index drift), `warnings` (incomplete metadata, and what plain [`check`](literature-memory.md#closing-check) lists), and `information` (papers without a cached citation, and partial readings). It exits nonzero when it finds errors; `--skip-hashes` gives a faster structural pass. Some document types and unindexed publications legitimately lack metadata fields, so verify reported gaps against the source.
 
 ## Backup and Restore
 
@@ -30,7 +30,7 @@ A backup holds a consistent SQLite snapshot, article objects, and `backup.json`.
 
 Confirmed journal metadata upgrades a preprint's record. A record listing the stored bibcode in `alternate_bibcode`, such as a final volume replacing a `.tmp.` bibcode, replaces it, and a publication awaiting its journal bibcode keeps the preprint bibcode as a lookup alias. Later preprint captures keep the confirmed journal bibliography.
 
-When one capture, ingest, or enrich manifest carries identifiers held by several stored papers, such as a preprint and its separately captured publication that SciX later links, those papers merge. The merged paper keeps distinct versions, readings, summaries, topics, tags, roles, notes, and search history, and takes the published metadata. Identity reconciliation, ingest checks, and writes share one transaction, and successful merges rebuild search documents. For unlinked candidates, verify authors, content, and publication provenance before adding identifiers by hand; title similarity only suggests candidates. Related articles, datasets, conference abstracts, and corrections keep separate identities.
+When one capture, ingest, or enrich manifest carries identifiers held by several stored papers, such as a preprint and its separately captured publication that SciX later links, those papers merge. The merged paper keeps distinct versions, readings, topics, tags, roles, notes, and search history, and takes the published metadata. Identity reconciliation, ingest checks, and writes share one transaction, and successful merges rebuild search documents. For unlinked candidates, verify authors, content, and publication provenance before adding identifiers by hand; title similarity only suggests candidates. Related articles, datasets, conference abstracts, and corrections keep separate identities.
 
 ### Reconcile Conflicting Digests
 
@@ -38,8 +38,8 @@ Duplicate versions keep their artifact files and exact arXiv labels. Identical d
 
 1. Run `backup`.
 2. Run `lookup <identifier> --include-digest` for each record using an identifier only that record holds, such as the preprint's arXiv ID and the publication's DOI. Note each `version.manifest_path` and digest.
-3. Author one complete digest that keeps the verified evidence of both readings, and check it with `validate-digest`.
-4. Run `ingest --manifest <that record's manifest_path> --digest <reconciled digest> --replace-digest` for each record.
+3. Author one digest that keeps the verified evidence of both readings.
+4. Run `ingest --manifest <that record's manifest_path> --digest <reconciled digest> --replace-digest` for each record; `ingest` checks the digest as it does a new one.
 5. Retry the original capture, ingest, or enrich; the records then merge.
 
 ## Refresh SciX Metadata
@@ -49,26 +49,13 @@ A whole-library refresh picks up publication changes, new abstracts, subject ter
 1. Run `backup`.
 2. Write the bibcodes from `list --limit <paper count>` to a file and run `ads_api.py bigquery --bibcodes-file <file>` with default capture. SciX resolves superseded preprint and `.tmp.` bibcodes to current records.
 3. For papers without a bibcode, query their DOI and arXiv identifiers with `ads_api.py search --query 'identifier:"<id>"'`. Publisher or arXiv metadata can fill verified details while SciX indexing is pending; keep source links and exact identifiers.
-4. Compare suspected source-field substitutions with the original sources. Keep legitimate abstract revisions; correct confirmed substitutions with verified source text and new source-grounded summaries, and record the correction's provenance.
-5. Complete pending summaries from all historical runs in scope, reconcile reviewed duplicates and equivalent collection paths, cache official BibTeX with `citations --fetch` where needed, and finish with `check` and `audit`.
-
-Unchanged sources reuse their summaries.
+4. Compare suspected source-field substitutions with the original sources. Keep legitimate abstract revisions; correct confirmed substitutions with verified source text, and record the correction's provenance.
+5. Reconcile reviewed duplicates and equivalent collection paths, cache official BibTeX with `citations --fetch` where needed, and finish with `audit`.
 
 ## Citation Cache Import
 
 `import-citations --bibtex <scix-export.bib>` caches an unedited `ads_api.py export` BibTeX file. Every entry must match a current library bibcode; unknown records, duplicates, and incomplete entries abort the whole import. Run `enrich` or a metadata refresh first when SciX indexing or publication status has changed.
 
-## Upgrade from the Previous Release
-
-A library written by the previous release opens with an error naming its earlier schema. Convert it once:
-
-```bash
-migrate
-migrate --destination "<new backup directory>"
-```
-
-`migrate` converts every digest in memory first and stops without changes if any record fails. It then writes a verified backup, rebuilds the digest table and the search index, and compacts the database. Converted records hold their earlier content in the current fields. Value statuses, entity and dataset types, and study types that a record left unclassified are assigned by rule, and the record's `reading.notes` says which, so check them in the article before citing. Converted records carry no quotes or section summaries; `passage` resolves their findings through locators. Run `audit` afterwards. A library already on the current schema reports `current`.
-
 ## Rebuild, Compact, and Replace
 
-`reindex` rebuilds the complete-digest search documents and the full-text index from scratch. `compact` rewrites the database file without the pages that removed or replaced records left free and reports the bytes returned to the file system; run it after large maintenance. Replacing a complete digest uses `backup` followed by an approved `ingest --replace-digest`, described in [digest-schema.md](digest-schema.md#validation-and-ingest).
+`reindex` rebuilds the search documents of every digest and the full-text index from scratch. `compact` rewrites the database file without the pages that removed or replaced records left free and reports the bytes returned to the file system; run it after large maintenance. [Replacing a stored digest](digest-schema.md#replace-a-stored-digest) uses `backup` followed by an approved `ingest --replace-digest`.

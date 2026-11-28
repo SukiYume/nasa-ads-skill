@@ -20,4 +20,4 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/nasa-ads/SKILL.md`, then the section of `${CL
 | `links` | `ads_api.py resolve <bibcode>` | Suggestions and Resource Links |
 | `refs` | `ads_api.py reference <reference> ...` or `--references-file <file>` | References, Objects, and Journals |
 
-Present results with SciX links. A suggested or matched paper whose content the answer relies on joins the investigation set of the Reading Scope.
+Present results with SciX links. A suggested or matched paper whose content the answer relies on goes through Using a Paper's Content.

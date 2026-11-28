@@ -1,5 +1,5 @@
 ---
-description: "Research a question or SciX query with full reading and silent personal-library reuse"
+description: "Research a question or SciX query, reading what the answer depends on and reusing the personal library"
 argument-hint: '<research question or SciX query, e.g. "repeating FRB polarization since 2022">'
 allowed-tools:
   - Bash
