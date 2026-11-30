@@ -39,7 +39,7 @@ Go only as deep as the task needs, and stop at the first layer that answers it:
 3. `findings --paper "<identifier>"` gives the citable results with their values, locators, and quotes; add a query to keep the matching ones.
 4. `passage` returns the article's own wording for one finding, one section, or the paragraphs containing a term.
 
-A result the record lacks is closed by reading the sections that hold it with `passage --section` and [extending the stored digest](digest-schema.md#extend-a-stored-digest).
+A result the record lacks is closed by reading the sections that hold it with `passage --section` and [extending the stored digest](04-digest-schema.md#extend-a-stored-digest).
 
 ## Read Stored Passages
 
@@ -94,7 +94,7 @@ parameters "<quantity>" --collection "<topic path>" --format csv --output "<tabl
 
 Both commands accept `--paper`, `--entity`, `--kind`, `--status`, `--collection`, `--role`, `--tag`, `--year-from`, `--year-to`, `--limit` (default 200), `--format json|csv`, and `--output`. Narrow a broad query with these filters; `truncated` reports a result set beyond `--limit`.
 
-In JSON output, `papers` lists each paper once under its `citekey` with `bibcode`, `title`, `year`, `version_kind`, `reading_status`, and the `arxiv_versions` of a version read under an explicit arXiv version, and each row in `results` names its paper by `citekey`. `--paper` takes one version of a paper per query. The `citekey` is the key of the paper's BibTeX entry in [`citations`](literature-memory.md#citation-export) output: its bibcode, or `arxiv:<id>` or `doi:<doi>` for a paper without one.
+In JSON output, `papers` lists each paper once under its `citekey` with `bibcode`, `title`, `year`, `version_kind`, `reading_status`, and the `arxiv_versions` of a version read under an explicit arXiv version, and each row in `results` names its paper by `citekey`. `--paper` takes one version of a paper per query. The `citekey` is the key of the paper's BibTeX entry in [`citations`](06-literature-memory.md#citation-export) output: its bibcode, or `arxiv:<id>` or `doi:<doi>` for a paper without one.
 
 | Row | Fields |
 |---|---|
@@ -106,4 +106,4 @@ Each row reports the finding's `quote_match` at ingest. Its values are `exact` (
 
 Latin query terms match at word starts, ignoring case, and a term in capitals, such as `RM`, only in capitals and not before another capital letter, so not in `RMS`; other scripts match as substrings. Rows whose own text matches every term (`"match":"finding"` or `"value"`) precede rows matched only through the enclosing finding or facet (`"context"`). `--entity` keeps papers whose digest names that object, alias, or dataset identifier; include the object in the query to select its specific findings. For `findings`, `--status` keeps findings that report a value with that status. `missing` and `without_digest` list requested papers that the library lacks or holds unread.
 
-CSV output is UTF-8 with a byte-order mark for spreadsheet tools and repeats the paper fields on every row; `--output` must lie outside the library directory. `cited_from` names the work a restated result comes from; [citing specific results](research-writing.md#cite-specific-results) covers how these rows enter manuscript writing.
+CSV output is UTF-8 with a byte-order mark for spreadsheet tools and repeats the paper fields on every row; `--output` must lie outside the library directory. `cited_from` names the work a restated result comes from; [citing specific results](05-research-writing.md#cite-specific-results) covers how these rows enter manuscript writing.

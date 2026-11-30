@@ -57,7 +57,7 @@ flowchart TB
 <summary><strong>展开并复制安装提示词</strong> · 由 Agent 完成安装与验证</summary>
 
 ```text
-请在这台电脑上从 https://github.com/SukiYume/nasa-ads-skill 安装当前 NASA ADS Skill：阅读 README，按其中“安装”部分里当前 Agent 宿主对应的步骤安装缺少的前置条件和完整 skill，需要替换时仅更新已有的 nasa-ads；检查 ADS_API_TOKEN 且不显示其值，不存在时引导我配置在线 SciX 请求所需的 token；确认 SKILL.md、agents/openai.yaml、scripts/ads_api.py、scripts/fulltext.py、scripts/literature_db.py、scripts/library_catalog.py、scripts/library_web.py、scripts/adslib.py、assets/index.html、assets/style.css、assets/app.js、references/research-writing.md、references/ads-cli.md、references/fulltext.md、references/stored-evidence.md、references/literature-memory.md、references/library-maintenance.md、references/digest-schema.md、references/libraries.md 和 references/http-fallback.md 均已安装，阅读已安装的 SKILL.md，分别检查四个 CLI 的版本，从已安装的 scripts/adslib.py 执行 install 注册 adslib 命令并在新终端验证 adslib --version，凭据可用时完成 README“验证安装”部分的 API、全文与文献库检查，确认 Web 页面能打开，并报告安装路径、版本与验证结果。
+请在这台电脑上从 https://github.com/SukiYume/nasa-ads-skill 安装当前 NASA ADS Skill：阅读 README，按其中“安装”部分里当前 Agent 宿主对应的步骤安装缺少的前置条件和完整 skill，需要替换时仅更新已有的 nasa-ads；检查 ADS_API_TOKEN 且不显示其值，不存在时引导我配置在线 SciX 请求所需的 token；确认 SKILL.md、agents/openai.yaml、scripts/ads_api.py、scripts/fulltext.py、scripts/literature_db.py、scripts/library_catalog.py、scripts/library_web.py、scripts/adslib.py、assets/index.html、assets/style.css、assets/app.js、references/05-research-writing.md、references/01-ads-cli.md、references/03-fulltext.md、references/02-stored-evidence.md、references/06-literature-memory.md、references/07-library-maintenance.md、references/04-digest-schema.md、references/08-libraries.md 和 references/09-http-fallback.md 均已安装，阅读已安装的 SKILL.md，分别检查四个 CLI 的版本，从已安装的 scripts/adslib.py 执行 install 注册 adslib 命令并在新终端验证 adslib --version，凭据可用时完成 README“验证安装”部分的 API、全文与文献库检查，确认 Web 页面能打开，并报告安装路径、版本与验证结果。
 ```
 
 </details>
@@ -575,8 +575,8 @@ Gemini CLI：在任一 shell 中执行 `git -C "$HOME/.gemini/nasa-ads-skill" pu
 
 SciX token 只用于 SciX 请求。文章来自合法可访问的出版社、仓储、arXiv 或 SciX 来源，或你提供的文件。论文、阅读记录和引用缓存保存在本地文献库；Agent 宿主会按自身的数据政策处理任务中读取的内容。
 
-- [给 Agent 的 skill 说明](plugins/nasa-ads/skills/nasa-ads/SKILL.md)，包括[阅读记录格式](plugins/nasa-ads/skills/nasa-ads/references/digest-schema.md)和[文献库命令](plugins/nasa-ads/skills/nasa-ads/references/literature-memory.md)
-- [SciX CLI 参考](plugins/nasa-ads/skills/nasa-ads/references/ads-cli.md)、[SciX Libraries](plugins/nasa-ads/skills/nasa-ads/references/libraries.md) 和[直接 HTTP 回退](plugins/nasa-ads/skills/nasa-ads/references/http-fallback.md)
+- [给 Agent 的 skill 说明](plugins/nasa-ads/skills/nasa-ads/SKILL.md)，包括[阅读记录格式](plugins/nasa-ads/skills/nasa-ads/references/04-digest-schema.md)和[文献库命令](plugins/nasa-ads/skills/nasa-ads/references/06-literature-memory.md)
+- [SciX CLI 参考](plugins/nasa-ads/skills/nasa-ads/references/01-ads-cli.md)、[SciX Libraries](plugins/nasa-ads/skills/nasa-ads/references/08-libraries.md) 和[直接 HTTP 回退](plugins/nasa-ads/skills/nasa-ads/references/09-http-fallback.md)
 - [SciX API 文档](https://scixplorer.org/scixhelp/api/)
 
 ## License

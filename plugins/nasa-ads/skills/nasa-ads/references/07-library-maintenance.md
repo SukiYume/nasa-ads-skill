@@ -1,6 +1,6 @@
 # Library Maintenance
 
-Load this reference for health checks, backup and restore, metadata refresh, duplicate identities, digest conflicts, citation-cache import, index rebuilds, and compaction. Destructive and whole-library work follows the write scope in [Core Invariants](../SKILL.md#core-invariants). Commands run `python3 "<skill-dir>/scripts/literature_db.py" [--library-dir <dir>] <subcommand>`.
+Load this reference for health checks, backup and restore, metadata refresh, duplicate identities, digest conflicts, citation-cache import, index rebuilds, and compaction. Destructive and whole-library work follows the write scope in [Working Rules](../SKILL.md#working-rules). Commands run `python3 "<skill-dir>/scripts/literature_db.py" [--library-dir <dir>] <subcommand>`.
 
 ## Health Checks
 
@@ -11,9 +11,9 @@ audit --skip-hashes
 check
 ```
 
-`audit` and `backup` require an existing database; the query commands of [stored-evidence.md](stored-evidence.md), `stats`, `check`, and `runs` write nothing, and reading a missing library creates no files.
+`audit` and `backup` require an existing database; the query commands of [02-stored-evidence.md](02-stored-evidence.md), `stats`, `check`, and `runs` write nothing, and reading a missing library creates no files.
 
-`audit` reports `errors` (database integrity, invalid digests, stored files that are missing or changed, search-index drift), `warnings` (incomplete metadata, and what plain [`check`](literature-memory.md#closing-check) lists), and `information` (papers without a cached citation, and partial readings). It exits nonzero when it finds errors; `--skip-hashes` gives a faster structural pass. Some document types and unindexed publications legitimately lack metadata fields, so verify reported gaps against the source.
+`audit` reports `errors` (database integrity, invalid digests, stored files that are missing or changed, search-index drift), `warnings` (incomplete metadata, and what plain [`check`](06-literature-memory.md#closing-check) lists), and `information` (papers without a cached citation, and partial readings). It exits nonzero when it finds errors; `--skip-hashes` gives a faster structural pass. Some document types and unindexed publications legitimately lack metadata fields, so verify reported gaps against the source.
 
 ## Backup and Restore
 
@@ -58,4 +58,4 @@ A whole-library refresh picks up publication changes, new abstracts, subject ter
 
 ## Rebuild, Compact, and Replace
 
-`reindex` rebuilds the search documents of every digest and the full-text index from scratch. `compact` rewrites the database file without the pages that removed or replaced records left free and reports the bytes returned to the file system; run it after large maintenance. [Replacing a stored digest](digest-schema.md#replace-a-stored-digest) uses `backup` followed by an approved `ingest --replace-digest`.
+`reindex` rebuilds the search documents of every digest and the full-text index from scratch. `compact` rewrites the database file without the pages that removed or replaced records left free and reports the bytes returned to the file system; run it after large maintenance. [Replacing a stored digest](04-digest-schema.md#replace-a-stored-digest) uses `backup` followed by an approved `ingest --replace-digest`.

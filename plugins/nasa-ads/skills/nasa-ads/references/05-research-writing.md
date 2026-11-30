@@ -1,6 +1,6 @@
 # Research and Manuscript Workflows
 
-Load this reference for literature reviews and for manuscript introduction, methods, or discussion research. It refines the [Literature Research](../SKILL.md#literature-research) steps; the commands that query stored papers are in [stored-evidence.md](stored-evidence.md).
+Load this reference for literature reviews and for manuscript introduction, methods, or discussion research. It refines the [Literature Research](../SKILL.md#literature-research) steps; the commands that query stored papers are in [02-stored-evidence.md](02-stored-evidence.md).
 
 ## Evidence Standard for Writing
 
@@ -10,13 +10,13 @@ Numbers in a manuscript come from stored values or from the article itself, neve
 
 ## Cite Specific Results
 
-Find the target with `findings` for statements and inferences, or `parameters` for numbers; [findings and parameters](stored-evidence.md#findings-and-parameters) lists the filters. For each cited result:
+Find the target with `findings` for statements and inferences, or `parameters` for numbers; [findings and parameters](02-stored-evidence.md#findings-and-parameters) lists the filters. For each cited result:
 
 1. Match the sentence to the row's evidential status: a `measured` value as a measurement, a `fitted` value with its `model`, an `interpretation` as the authors' inference, a `prediction` with the model that produces it, and a limit as a limit.
 2. Carry the value with its `uncertainty`, `unit`, `qualifier`, and `condition`, and keep the `dataset`, `method`, and `model` that bound it in the sentence or its caveats.
 3. A row with `cited_from` restates another work's result. Resolve the named work with `ads_api.py reference "<cited_from text>"` and cite it as the source; cite the restating paper for its own use or reanalysis of the result. In a table of values, name the original in a source column. Read the original when a manuscript claim rests on the value.
 4. A finding's `quote` is the article's own wording. When `quote_match` is anything other than `exact`, or the sentence depends on more than the quote shows, run `passage "<citekey>" --finding "<finding_id>"` and check the number, sign, exponent, and the authors' wording of the inference in the returned paragraph. When `papers` gives `arxiv_versions` for the paper, pass `arXiv:<that version>` in place of the citekey, so the paragraph comes from the version the row was read from. Add `--context 1` or read the `--section` when the paragraph lacks the needed setup.
-5. When the needed result is absent from the stored digest, [extend the digest](digest-schema.md#extend-a-stored-digest) before citing it.
+5. When the needed result is absent from the stored digest, [extend the digest](04-digest-schema.md#extend-a-stored-digest) before citing it.
 6. `papers` gives the `version_kind` each row was read from. When that is a preprint and the bibliography entry is the published article, say so in the handoff, and check a decisive number in the published version when lawful access exists.
 7. An `assessment` point is the reader's evaluation of the paper. A manuscript states it as its own argument, supported by the findings it rests on.
 
@@ -57,4 +57,4 @@ For drafting, give the writer, or a manuscript-writing skill, one record per pla
 | Citation key | `citekey` of the paper, or of the original source for rows with `cited_from` |
 | Scope and caveats | Sample, model, condition, and limitations that bound the claim |
 
-Export the matching bibliography with [`citations`](literature-memory.md#citation-export) (`citations --collection "<manuscript collection>" --output <file.bib>` or by identifiers); fetch official entries with `--fetch` before submission. Keep project-specific relevance in notes and the manuscript collection; reusable scientific evidence stays in each paper's digest. Apply the shared [completion and handoff](../SKILL.md#completion-and-handoff) criteria.
+Export the matching bibliography with [`citations`](06-literature-memory.md#citation-export) (`citations --collection "<manuscript collection>" --output <file.bib>` or by identifiers); fetch official entries with `--fetch` before submission. Keep project-specific relevance in notes and the manuscript collection; reusable scientific evidence stays in each paper's digest. Apply the shared [what to return](../SKILL.md#what-to-return) criteria.

@@ -11,7 +11,7 @@ Load this reference before using `scripts/ads_api.py`, the standard-library clie
 --no-store
 ```
 
-JSON endpoints print UTF-8 JSON and `export` prints citation text. `search` and `bigquery` store the returned records in the library and add a [`literature` object](literature-memory.md#capture), whose `already_read` names the hits that have a digest; pass `--no-store` for counts, facets, and trial queries. A storage failure keeps the SciX response and exits nonzero; apply [failure routing](../SKILL.md#failure-routing). Every other subcommand writes nothing to the library; retrieve metadata for the papers it surfaces with `bigquery`, which stores them for lookup and citation export.
+JSON endpoints print UTF-8 JSON and `export` prints citation text. `search` and `bigquery` store the returned records in the library and add a [`literature` object](06-literature-memory.md#capture), whose `already_read` names the hits that have a digest; pass `--no-store` for counts, facets, and trial queries. A storage failure keeps the SciX response and exits nonzero; apply [troubleshooting](../SKILL.md#troubleshooting). Every other subcommand writes nothing to the library; retrieve metadata for the papers it surfaces with `bigquery`, which stores them for lookup and citation export.
 
 ## Search
 
@@ -55,7 +55,7 @@ python3 "<skill-dir>/scripts/ads_api.py" search \
 
 `--param <key>=<value>` passes another search parameter, such as `hl.fragsize=300` or `facet.prefix=Ap`; `q`, `fl`, `rows`, `start`, `sort`, and `fq` come from their own options.
 
-`--collection 'FRB/Propagation'` and `--role methods` give every returned record that topic path and [writing role](literature-memory.md#classification-and-manuscript-roles); use them only for a query whose every hit belongs there, such as a list of chosen bibcodes. Stored searches add the complete metadata fields to custom `--fields`; `--no-store` preserves the requested field set.
+`--collection 'FRB/Propagation'` and `--role methods` give every returned record that topic path and [writing role](06-literature-memory.md#classification-and-manuscript-roles); use them only for a query whose every hit belongs there, such as a list of chosen bibcodes. Stored searches add the complete metadata fields to custom `--fields`; `--no-store` preserves the requested field set.
 
 Useful query forms:
 
@@ -92,7 +92,7 @@ has:body                                     SciX indexes the full text
 has:data                                     linked data products exist
 ```
 
-`has:body` marks indexed text for `full:` searches; lawful article access still follows [full-text retrieval](fulltext.md). Example parameters illustrate syntax; choose subjects and collections from the research scope.
+`has:body` marks indexed text for `full:` searches; lawful article access still follows [full-text retrieval](03-fulltext.md). Example parameters illustrate syntax; choose subjects and collections from the research scope.
 
 An `undefined field object` response usually means an unfielded object-name query was parsed as a field. Retry with `title:`, `abs:`, or `full:`. If only `id` is returned, request the needed values through `--fields`.
 
@@ -111,7 +111,7 @@ Use `--bibcodes-file <path>` for a long list. Use `--start` when a batch exceeds
 
 ## Citation Export
 
-Reusable BibTeX comes from the [local citation workflow](literature-memory.md#citation-export). Use `export` for other formats, a fresh remote export, or the no-write opt-out.
+Reusable BibTeX comes from the [local citation workflow](06-literature-memory.md#citation-export). Use `export` for other formats, a fresh remote export, or the no-write opt-out.
 
 ```bash
 python3 "<skill-dir>/scripts/ads_api.py" export \
@@ -173,7 +173,7 @@ python3 "<skill-dir>/scripts/ads_api.py" resolve \
   --link-type esource
 ```
 
-Common resolver types include `esource`, `data`, `citations`, `references`, and `associated`. Resolver labels identify candidates and say nothing about open access; retrieve article content through [fulltext.md](fulltext.md).
+Common resolver types include `esource`, `data`, `citations`, `references`, and `associated`. Resolver labels identify candidates and say nothing about open access; retrieve article content through [03-fulltext.md](03-fulltext.md).
 
 ## References, Objects, and Journals
 
@@ -222,6 +222,6 @@ python3 "<skill-dir>/scripts/ads_api.py" wordcloud --query 'abs:"fast radio burs
 
 ## Unsupported Operations
 
-SciX Libraries use [libraries.md](libraries.md). Bibliographic endpoints or documented options outside the CLI use [http-fallback.md](http-fallback.md); other account services stay outside the skill, as [Setup](../SKILL.md#setup) states. A CLI error from a supported operation is an API result; direct HTTP does not change it.
+SciX Libraries use [08-libraries.md](08-libraries.md). Bibliographic endpoints or documented options outside the CLI use [09-http-fallback.md](09-http-fallback.md); other account services stay outside the skill, as [Setup](../SKILL.md#setup) states. A CLI error from a supported operation is an API result; direct HTTP does not change it.
 
 The ADS document matcher (`/oracle/matchdoc`) is not served by the SciX API. Match a preprint to its publication, or a record known by its title and authors, with `search` on its identifiers, title, first author, and year, or resolve its reference string with `reference`.

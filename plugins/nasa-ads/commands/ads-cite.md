@@ -11,7 +11,7 @@ allowed-tools:
 
 Subcommand and arguments: $ARGUMENTS
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/nasa-ads/SKILL.md`, then the section of `${CLAUDE_PLUGIN_ROOT}/skills/nasa-ads/references/ads-cli.md` that the subcommand names:
+Read `${CLAUDE_PLUGIN_ROOT}/skills/nasa-ads/SKILL.md`, then the section of `${CLAUDE_PLUGIN_ROOT}/skills/nasa-ads/references/01-ads-cli.md` that the subcommand names:
 
 | Subcommand | Command | Section |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 Contents: [What a digest retains](#what-a-digest-retains) · [Fields](#fields) · [Findings](#findings) · [Values](#values) · [Reading coverage](#reading-coverage) · [Ingest](#ingest) · [Extend a stored digest](#extend-a-stored-digest) · [Replace a stored digest](#replace-a-stored-digest)
 
-Load this reference to write the digest of an article that was just read, to add a later reading to a stored digest, or to replace one. Under the no-write opt-out in [Core Invariants](../SKILL.md#core-invariants), keep the same evidence traceability in the answer and skip ingest.
+Load this reference to write the digest of an article that was just read, to add a later reading to a stored digest, or to replace one. Under the no-write opt-out in [Working Rules](../SKILL.md#working-rules), keep the same evidence traceability in the answer and skip ingest.
 
 ## What a Digest Retains
 
@@ -16,7 +16,7 @@ A digest is the reusable record of what was read of one exact article version. L
 | 4 | `facets` → `findings` → `values` | What a manuscript can cite, each with a locator and a verbatim quote |
 | Context | `entities`, `datasets`, `methods`, `global_limitations`, `assessment`, `data_products` | The objects, data, procedures, and caveats that bound the results |
 
-The stored article keeps the full wording and all remaining detail, and [`passage`](stored-evidence.md#read-stored-passages) returns the paragraph behind a finding, one section, or the paragraphs matching a term.
+The stored article keeps the full wording and all remaining detail, and [`passage`](02-stored-evidence.md#read-stored-passages) returns the paragraph behind a finding, one section, or the paragraphs matching a term.
 
 Three kinds of content stay apart: the article's own content, traced to where the article states it; content the article takes from other work, marked with `cited_from`, with `compared_with` for the works a result is set against; and the reader's own evaluation, kept in `assessment`.
 
@@ -71,7 +71,7 @@ A finding is one result that a manuscript sentence would cite. Derive facets and
 | `method` | A methodological fact that conditions results |
 | `limitation` | A caveat the authors state |
 
-The quote anchors [`passage`](stored-evidence.md#read-stored-passages), which finds it in the stored text regardless of case, spacing, hyphenation, and punctuation. A scan read visually can leave quotes empty and rely on page locators. Each finding is referenced as `<facet key>.<position>`, and merges append findings so earlier references stay valid.
+The quote anchors [`passage`](02-stored-evidence.md#read-stored-passages), which finds it in the stored text regardless of case, spacing, hyphenation, and punctuation. A scan read visually can leave quotes empty and rely on page locators. Each finding is referenced as `<facet key>.<position>`, and merges append findings so earlier references stay valid.
 
 ## Values
 
@@ -139,7 +139,7 @@ When a later question needs a result the stored digest lacks:
 python3 "<skill-dir>/scripts/literature_db.py" ingest --manifest "<manifest_path>" --digest "<targeted-digest.json>"
 ```
 
-A scan has no stored text, so steps 1 and 2 use its pages: take `version.artifact_path` from `lookup`, inspect the pages that hold the result as in [`needs_visual_reading`](fulltext.md#needs_visual_reading), and list them in `reading.visual_page_ranges` of the `targeted` digest, with a `reading.sections` entry for what those pages cover. The stored digest stays `visual`.
+A scan has no stored text, so steps 1 and 2 use its pages: take `version.artifact_path` from `lookup`, inspect the pages that hold the result as in [`needs_visual_reading`](03-fulltext.md#needs_visual_reading), and list them in `reading.visual_page_ranges` of the `targeted` digest, with a `reading.sections` entry for what those pages cover. The stored digest stays `visual`.
 
 A `targeted` digest merges into the stored one without an option: stored records stay, new findings and facets are appended, a finding with the same statement and locator is replaced, and a stored section gains its summary when it had none. While the stored digest is itself `targeted`, an `overview.tldr` or `overview.summary` in the new digest replaces the stored one, so refine the overview when the new sections change it; the overview of a `full` digest stays. The status stays `targeted` until a `full` digest is merged with `--merge`.
 

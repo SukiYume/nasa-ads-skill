@@ -17,7 +17,7 @@ plugins/nasa-ads/
   LICENSE                           Packaged license (matches the root LICENSE)
   commands/                         Claude slash commands, thin entry points into SKILL.md
   skills/nasa-ads/
-    SKILL.md                        Routing, paper-content workflow, research workflow, Core Invariants, failure routing
+    SKILL.md                        Routing, paper-content workflow, research workflow, Working Rules, troubleshooting
     agents/openai.yaml              Codex skill metadata
     references/                     Task references loaded on demand
     scripts/                        ads_api.py, fulltext.py, literature_db.py, library_catalog.py,
@@ -29,15 +29,15 @@ Reference responsibilities:
 
 | Reference | Scope |
 |---|---|
-| `research-writing.md` | Reviews and manuscript evidence, citing specific results, claim-to-evidence handoff |
-| `ads-cli.md` | SciX API CLI: search with highlights, facets, and statistics, big query, export, metrics, citation helper, resolver, reference strings, objects, journals, networks, word clouds |
-| `fulltext.md` | Lawful retrieval, import of user-supplied copies, fetch results, prepared text, reading procedure |
-| `digest-schema.md` | What a digest retains, layers and vocabularies, values, reading coverage, ingest, extending and replacing a stored digest |
-| `stored-evidence.md` | Reuse of stored papers: lookup, stored passages, search, `findings`, `parameters` |
-| `literature-memory.md` | Storage, capture, closing check, classification, citations, Web library |
-| `library-maintenance.md` | Audit, backup, restore, identity merges, metadata refresh, compaction |
-| `libraries.md` | Remote SciX account libraries |
-| `http-fallback.md` | Direct HTTP rules and clients |
+| `05-research-writing.md` | Reviews and manuscript evidence, citing specific results, claim-to-evidence handoff |
+| `01-ads-cli.md` | SciX API CLI: search with highlights, facets, and statistics, big query, export, metrics, citation helper, resolver, reference strings, objects, journals, networks, word clouds |
+| `03-fulltext.md` | Lawful retrieval, import of user-supplied copies, fetch results, prepared text, reading procedure |
+| `04-digest-schema.md` | What a digest retains, layers and vocabularies, values, reading coverage, ingest, extending and replacing a stored digest |
+| `02-stored-evidence.md` | Reuse of stored papers: lookup, stored passages, search, `findings`, `parameters` |
+| `06-literature-memory.md` | Storage, capture, closing check, classification, citations, Web library |
+| `07-library-maintenance.md` | Audit, backup, restore, identity merges, metadata refresh, compaction |
+| `08-libraries.md` | Remote SciX account libraries |
+| `09-http-fallback.md` | Direct HTTP rules and clients |
 
 The skill uses the public bibliographic SciX services and SciX account libraries; other account services, such as myADS notifications, reading-history recommendations, and ORCID, stay outside it.
 
@@ -51,7 +51,7 @@ Bundled Python CLIs handle stable read-only API calls, deterministic lawful full
 
 ## Documentation Rules
 
-- `SKILL.md` owns the shared contract: task routing, the paper-content workflow, the research workflow, Core Invariants, handoff, and failure routing. References and commands link to it and document only their own operations; each fact lives in one place.
+- `SKILL.md` owns the shared contract: task routing, the paper-content workflow, the research workflow, Working Rules, handoff, and troubleshooting. References and commands link to it and document only their own operations; each fact lives in one place.
 - The skill is self-contained: an agent completes any routed task from `SKILL.md` and the references its route names, without the README. References are split by route, so a task loads only what it uses.
 - Write for the agent's next action: commands with their arguments, the fields to read in their output, and the decision each field drives. Leave out how a command works inside when the agent takes no action on it.
 - A check or a record is asked of the agent once. What a command verifies is stated as its behavior and is not repeated as a manual step.
