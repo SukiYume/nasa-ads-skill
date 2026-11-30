@@ -13,11 +13,11 @@ Numbers in a manuscript come from stored values or from the article itself, neve
 Find the target with `findings` for statements and inferences, or `parameters` for numbers; [findings and parameters](02-stored-evidence.md#findings-and-parameters) lists the filters. For each cited result:
 
 1. Match the sentence to the row's evidential status: a `measured` value as a measurement, a `fitted` value with its `model`, an `interpretation` as the authors' inference, a `prediction` with the model that produces it, and a limit as a limit.
-2. Carry the value with its `uncertainty`, `unit`, `qualifier`, and `condition`, and keep the `dataset`, `method`, and `model` that bound it in the sentence or its caveats.
+2. Carry the value with its `uncertainty`, `unit`, `qualifier`, and `condition`, and keep the `dataset`, `method`, `model`, reference frame, and sign or definition convention that bound it in the sentence or its caveats. Verify tabulated values against the article's own table rather than a secondary summary.
 3. A row with `cited_from` restates another work's result. Resolve the named work with `ads_api.py reference "<cited_from text>"` and cite it as the source; cite the restating paper for its own use or reanalysis of the result. In a table of values, name the original in a source column. Read the original when a manuscript claim rests on the value.
 4. A finding's `quote` is the article's own wording. When `quote_match` is anything other than `exact`, or the sentence depends on more than the quote shows, run `passage "<citekey>" --finding "<finding_id>"` and check the number, sign, exponent, and the authors' wording of the inference in the returned paragraph. When `papers` gives `arxiv_versions` for the paper, pass `arXiv:<that version>` in place of the citekey, so the paragraph comes from the version the row was read from. Add `--context 1` or read the `--section` when the paragraph lacks the needed setup.
 5. When the needed result is absent from the stored digest, [extend the digest](04-digest-schema.md#extend-a-stored-digest) before citing it.
-6. `papers` gives the `version_kind` each row was read from. When that is a preprint and the bibliography entry is the published article, say so in the handoff, and check a decisive number in the published version when lawful access exists.
+6. Treat arXiv preprints as normal primary articles for analysis and synthesis; do not discount a paper because it is a preprint. `papers` gives the `version_kind` each row was read from: when the reading used a preprint while the bibliography cites a later published version, note that in the handoff and check any decisive number against the published version when lawful access exists. When a correction, retraction, or later reinterpretation affects a cited paper, identify the affected result explicitly and retain unaffected measurements only after verifying them in the full text.
 7. An `assessment` point is the reader's evaluation of the paper. A manuscript states it as its own argument, supported by the findings it rests on.
 
 ## Plan the Search
@@ -55,6 +55,6 @@ For drafting, give the writer, or a manuscript-writing skill, one record per pla
 | Evidential status | Finding `kind` and value `status`, such as fitted value or author inference |
 | Locator and version | Finding `locator` and `finding_id`, version kind, and reading status |
 | Citation key | `citekey` of the paper, or of the original source for rows with `cited_from` |
-| Scope and caveats | Sample, model, condition, and limitations that bound the claim |
+| Scope and caveats | Sample, denominator, selection boundary, case-study vs. population role, reference frame, specific model variant supported (split grouped citations that support different mechanisms), and limitations that bound the claim |
 
 Export the matching bibliography with [`citations`](06-literature-memory.md#citation-export) (`citations --collection "<manuscript collection>" --output <file.bib>` or by identifiers); fetch official entries with `--fetch` before submission. Keep project-specific relevance in notes and the manuscript collection; reusable scientific evidence stays in each paper's digest. Apply the shared [what to return](../SKILL.md#what-to-return) criteria.
