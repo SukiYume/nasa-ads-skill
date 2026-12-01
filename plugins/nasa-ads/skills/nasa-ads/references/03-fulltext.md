@@ -2,7 +2,7 @@
 
 Contents: [Fetch](#fetch) · [Import a local copy](#import-a-local-copy) · [Fetch results](#fetch-results) · [Reading procedure](#reading-procedure) · [Optional local helpers](#optional-local-helpers)
 
-Load this reference to fetch and read an article that the library holds no digest of. [Using a Paper's Content](../SKILL.md#using-a-papers-content) decides when that is the case and how much to read; [04-digest-schema.md](04-digest-schema.md) covers the digest.
+Load this reference to fetch and read an article that the library holds no digest of, then author and ingest a digest of what was read.
 
 ## Fetch
 
@@ -54,7 +54,7 @@ python3 "<skill-dir>/scripts/fulltext.py" import "<paper.pdf>" \
 | `artifact_path`, `pages` | The downloaded HTML or PDF, and the page count of a PDF |
 | `manifest_path` | The complete record of this fetch, which `ingest` takes |
 | `warnings` | For example `selected_fulltext_is_preprint` or `user_supplied_artifact` |
-| `literature` | The [capture](06-literature-memory.md#capture) of this fetch; `owed` names the `ingest` it still needs |
+| `literature` | The library capture status of this fetch; `owed` names the `ingest` it still needs |
 
 A nonzero exit status with `literature.status` `failed` means the article was prepared and the library write failed; the files stay in the cache.
 
@@ -94,11 +94,11 @@ The identifier, credentials, network, or input failed before an article was prep
 
 ## Reading Procedure
 
-These points refine the reading step of [Using a Paper's Content](../SKILL.md#using-a-papers-content):
+Follow these steps while reading a prepared article:
 
 - Confirm that the title and `version` of the result are the paper and version the task needs.
 - Read the chosen sections in article order. Skip the reference list, acknowledgments, and author lists; look up a single reference entry when a finding needs `cited_from` or `compared_with`.
-- After each section, write its [summary](04-digest-schema.md#reading-coverage) and its [findings](04-digest-schema.md#findings), with quotes copied from the text just read.
+- After each section, write its section summary (`gist`) and its `findings`, with quotes copied from the text just read.
 - Write the overview last.
 
 `fulltext.py outline "<manifest_path>"` prints the `sections` of a prepared article again.

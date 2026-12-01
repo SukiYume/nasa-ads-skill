@@ -2,7 +2,7 @@
 
 Contents: [Storage](#storage) · [Capture](#capture) · [Closing check](#closing-check) · [Classification and manuscript roles](#classification-and-manuscript-roles) · [Citation export](#citation-export) · [Web library](#web-library)
 
-Load this reference to store search results by hand, close a task, classify papers, export citations, or run the Web library. Reusing stored papers is in [02-stored-evidence.md](02-stored-evidence.md), digest authoring in [04-digest-schema.md](04-digest-schema.md), and backup, restore, and repair in [07-library-maintenance.md](07-library-maintenance.md).
+Load this reference to store search results by hand, close a task, classify papers, export citations, or run the Web library.
 
 Commands run `python3 "<skill-dir>/scripts/literature_db.py" [--library-dir <dir>] <subcommand>`; the examples show only the subcommand.
 
@@ -83,7 +83,7 @@ citations --all --output "<personal-library.bib>"
 
 `citations` takes any number of identifiers. `--fetch` caches the official SciX BibTeX entry of each selected paper, using `ADS_API_TOKEN`, and reuses entries already cached. A paper without a cached entry gets BibTeX generated from its stored metadata, marked with a provenance comment; check such an entry before submission. Direct arXiv records awaiting SciX indexing keep generated entries. Output files must lie outside the library directory.
 
-For papers missing from the library, retrieve their metadata with `ads_api.py bigquery`, then export. A manuscript's reference list reaches bibcodes through [`ads_api.py reference`](01-ads-cli.md#references-objects-and-journals). Other citation formats use [`ads_api.py export`](01-ads-cli.md#citation-export).
+For papers missing from the library, retrieve their metadata with `ads_api.py bigquery`, then export. A manuscript's reference list reaches bibcodes through `ads_api.py reference`. Other citation formats use `ads_api.py export`.
 
 ## Web Library
 

@@ -51,7 +51,7 @@ Bundled Python CLIs handle stable read-only API calls, deterministic lawful full
 
 ## Documentation Rules
 
-- `SKILL.md` owns the shared contract: task routing, the paper-content workflow, the research workflow, Working Rules, handoff, and troubleshooting. References and commands link to it and document only their own operations; each fact lives in one place.
+- `SKILL.md` owns the shared contract and all task-to-reference routing: the paper-content workflow, the research workflow, Working Rules, handoff, and troubleshooting. References document their own operations without cross-file link chains; commands link to `SKILL.md` and the references their route needs; each fact lives in one place.
 - The skill is self-contained: an agent completes any routed task from `SKILL.md` and the references its route names, without the README. References are split by route, so a task loads only what it uses.
 - Write for the agent's next action: commands with their arguments, the fields to read in their output, and the decision each field drives. Leave out how a command works inside when the agent takes no action on it.
 - A check or a record is asked of the agent once. What a command verifies is stated as its behavior and is not repeated as a manual step.

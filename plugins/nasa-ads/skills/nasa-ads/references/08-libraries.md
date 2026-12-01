@@ -2,7 +2,7 @@
 
 Contents: [Safety boundaries](#safety-boundaries) · [Operations](#operations) · [Results](#results)
 
-Remote SciX libraries live in the user's SciX account and are managed with direct HTTP; the personal SQLite library uses [06-literature-memory.md](06-literature-memory.md). Build every request with the [safety rules](09-http-fallback.md#safety), [credential preflight](09-http-fallback.md#credential-preflight), client templates, and [response handling](09-http-fallback.md#response-handling) in the HTTP fallback reference. If `ADS_API_TOKEN` is absent, stop with the token-settings link from [troubleshooting](../SKILL.md#troubleshooting).
+Remote SciX libraries live in the user's SciX account and are managed with direct HTTP (separate from the local personal SQLite library). Build every request with the direct HTTP safety rules, credential preflight, client templates, and response handling. If `ADS_API_TOKEN` is absent, stop and point the user to https://scixplorer.org/user/settings/token.
 
 ## Safety Boundaries
 

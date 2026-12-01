@@ -54,7 +54,7 @@ literature_db.py lookup "<identifier>" [--topic "<what the task needs from the p
 | `reuse_status` | Meaning | Next step |
 |---|---|---|
 | `reusable` | Stored digest covers the topic | Use the stored record ([02-stored-evidence.md](references/02-stored-evidence.md)). Skip fetching. |
-| `targeted_reading` | Stored digest lacks the topic | Read the covering sections from the stored article, then [extend the digest](references/04-digest-schema.md#extend-a-stored-digest). |
+| `targeted_reading` | Stored digest lacks the topic | Read the covering sections from the stored article ([02-stored-evidence.md](references/02-stored-evidence.md#read-stored-passages)), then [extend the digest](references/04-digest-schema.md#extend-a-stored-digest). |
 | `needs_reading`, `not_found` | No digest stored | Fetch and read below. |
 | `version_changed` | Stored version differs from requested | Fetch the requested version and read below. |
 
@@ -76,9 +76,9 @@ For targeted requests outside a full review or paper reading, load only the refe
 |---|---|---|
 | SciX search, identifier lookup, metrics, citation suggestions, resolver, reference matching, objects, journals, facets, networks, word clouds | Matching `ads_api.py` subcommand | [01-ads-cli.md](references/01-ads-cli.md) |
 | Collect stored findings or parameter values across the library, or revisit a read paper | `lookup`, `findings`, or `parameters` | [02-stored-evidence.md](references/02-stored-evidence.md) |
-| Export citations (`--fetch` for official SciX entries), open/register `adslib` Web library, organize topics/roles/notes | `citations`, `adslib`, or `collections` + `annotate`/`organize` | [06-literature-memory.md](references/06-literature-memory.md) |
+| Export citations (`--fetch` for official SciX BibTeX; `ads_api.py export` for other formats/CSL), open/register `adslib` Web library, organize topics/roles/notes | `citations`, `ads_api.py export`, `adslib`, or `collections` + `annotate`/`organize` | [06-literature-memory.md](references/06-literature-memory.md) (plus [01-ads-cli.md](references/01-ads-cli.md#citation-export) for non-BibTeX export) |
 | Audit, back up, restore, compact, merge duplicates, or refresh metadata | `stats` or `audit`; `backup` before changes | [07-library-maintenance.md](references/07-library-maintenance.md) |
-| Manage remote libraries in the SciX account | Direct HTTP with safety rules | [08-libraries.md](references/08-libraries.md) |
+| Manage remote libraries in the SciX account | Direct HTTP with safety rules | [08-libraries.md](references/08-libraries.md) + [09-http-fallback.md](references/09-http-fallback.md) |
 | Python unavailable, or a bibliographic endpoint outside the CLI | Direct HTTP | [09-http-fallback.md](references/09-http-fallback.md) |
 
 ## Working Rules
@@ -106,7 +106,7 @@ For targeted requests outside a full review or paper reading, load only the refe
 | Missing SciX token | Point to [SciX token settings](https://scixplorer.org/user/settings/token) and name `ADS_API_TOKEN`. Continue offline work; direct arXiv IDs work token-free. |
 | Search or fetch returns `literature.status` `failed` | The SciX result is still valid. Save it, fix the cause, and run `literature_db.py capture --results <file>`. If storage remains unavailable, return the science and report the unfinished storage. |
 | `ingest` rejects a digest | Fix each structural error named in the output; see [ingest](references/04-digest-schema.md#ingest). |
-| `ingest` says the version already has a different digest | Use `--merge` to add a reading; replacing an existing digest requires user approval, `backup`, and `--replace-digest`. |
+| `ingest` says the version already has a different digest | Use `--merge` to add a reading; [replacing an existing digest](references/04-digest-schema.md#replace-a-stored-digest) requires user approval, `backup`, and `--replace-digest`. |
 | Conflicting stored digests | Reconcile them with [maintenance](references/07-library-maintenance.md#reconcile-conflicting-digests). |
 | `lookup` reports missing or changed stored objects | Restore a verified backup or fetch the exact source again. |
 | Library uses a different database schema | This release reads schema 5 only and leaves other libraries untouched. Inform the user and pass `--library-dir <new directory>` for a fresh library, or update the skill if the database is newer. |

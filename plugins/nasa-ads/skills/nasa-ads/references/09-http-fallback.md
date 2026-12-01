@@ -1,6 +1,6 @@
 # Direct HTTP Fallback
 
-Load this reference when Python cannot run the bundled CLI, when a requested bibliographic endpoint, option, or format is outside the CLI, or for [SciX Libraries](08-libraries.md), which share these request rules. Other account services stay outside the skill, as [Setup](../SKILL.md#setup) states.
+Load this reference when Python cannot run the bundled CLI, when a requested bibliographic endpoint, option, or format is outside the CLI, or for remote SciX library requests, which share these request rules. Other account services stay outside the skill.
 
 ## Safety
 
@@ -12,7 +12,7 @@ Load this reference when Python cannot run the bundled CLI, when a requested bib
 - Treat `401`, `403`, `404`, `429`, and server failures as API results. Changing HTTP clients does not correct them.
 - Treat a top-level `Error` or `error` response as a failed operation even when the HTTP status is `200`.
 
-Paper metadata retrieved this way still enters the library. When Python is available, request abstracts, save the response, and store it with [`literature_db.py capture --results <file>`](06-literature-memory.md#capture). When Python is unavailable, keep the responses for later capture, and report full-text preparation, storage, and Web browsing as unavailable per [troubleshooting](../SKILL.md#troubleshooting).
+Paper metadata retrieved this way still enters the library. When Python is available, request abstracts, save the response, and store it with `literature_db.py capture --results <file>`. When Python is unavailable, keep the responses for later capture, and report full-text preparation, storage, and Web browsing as unavailable.
 
 ## Credential Preflight
 
